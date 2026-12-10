@@ -1,0 +1,332 @@
+% ============================================================================
+\section{شبیه‌سازی و نتایج}\label{sec:sim}
+% ============================================================================
+در این بخش نتایج شبیه‌سازی طرح ارائه و تحلیل می‌شود: ابتدا محیط شبیه‌سازی و نتیجهٔ کلی آزمون‌ها، سپس شکل موج‌های هر سطح از طرح، منحنی‌های یادگیری و در پایان جدول‌های عملکرد و پاسخ شبکه‌های آموزش‌دیده.
+
+% ----------------------------------------------------------------------------
+\subsection{محیط شبیه‌سازی}\label{sec:env}
+همهٔ شبیه‌سازی‌های این گزارش با \en{ModelSim -- Intel FPGA Edition} نسخهٔ \en{2020.1} \cite{modelsim2020} و با کامپایل همهٔ فایل‌ها در حالت \en{VHDL-2008} (\code{vcom -2008}) انجام شده است. طرح در مرحلهٔ توسعه با شبیه‌ساز متن‌باز \en{GHDL} \cite{ghdl} نیز آزموده شده و نتایج دو شبیه‌ساز یکسان است. دورهٔ تناوب کلاک در همهٔ تست‌بنچ‌ها $10\,\text{ns}$ است؛ بنابراین زمان‌های نمایش داده‌شده در شکل موج‌ها بر حسب نانوثانیه، تقسیم بر ده، تعداد کلاک را می‌دهد. شکل موج‌ها مستقیماً از پنجرهٔ \en{Wave} نرم‌افزار \en{ModelSim} گرفته شده‌اند و مقادیر سیگنال‌ها به صورت عدد صحیح ذخیره‌شده نمایش داده می‌شوند (برای مقدار حقیقی، مقادیر \en{Q4.4} بر ۱۶، \en{Q8.8} بر ۲۵۶ و \en{Q4.12} بر ۴۰۹۶ تقسیم شوند).
+
+% ----------------------------------------------------------------------------
+\subsection{نتیجهٔ کلی آزمون‌ها}\label{sec:regression}
+جدول~\ref{tab:regression} نتیجهٔ اجرای اسکریپت \code{sim/regress.do} را نشان می‌دهد. هر چهارده اجرا موفق بوده‌اند؛ یعنی همهٔ بلوک‌های پایه با مدل مرجع منطبق‌اند، هر پنج مسئله با گذر بررسی گرادیان در همهٔ گام‌ها آموزش دیده‌اند و ترتیب‌دهندهٔ سخت‌افزاری در هر پنج مسئله دقیقاً همان نتیجهٔ اجرای نرم‌افزاری را تولید کرده است. کل اجرا در حالت دسته‌ای حدود ۳۴ ثانیه طول می‌کشد.
+
+\begin{table}[H]
+\centering
+\caption{نتیجهٔ چهارده اجرای آزمون خودکار در \en{ModelSim}.}
+\label{tab:regression}
+\small
+\begin{tabular}{c c c r}
+\toprule
+\textbf{تست‌بنچ} & \textbf{مسئله} & \textbf{نتیجه} & \textbf{پیام تست‌بنچ} \\
+\midrule
+\code{tb_activation} & -- & \textcolor{citegreen}{\textbf{\lr{PASS}}} & ۲۵۶ ورودی \\
+\code{tb_neuron} & -- & \textcolor{citegreen}{\textbf{\lr{PASS}}} & ۲۰۰ بردار \\
+\code{tb_layer} & -- & \textcolor{citegreen}{\textbf{\lr{PASS}}} & ۱۰۰ بردار \\
+\code{tb_nn_top} & -- & \textcolor{citegreen}{\textbf{\lr{PASS}}} & چهار الگوی \en{XOR} \\
+\midrule
+\multirow{5}{*}{\code{tb_nn_trainer}} & \code{XOR} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \multirow{5}{*}{همهٔ به‌روزرسانی‌ها با مدل مرجع منطبق‌اند} \\
+ & \code{PARITY3} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+ & \code{CIRCLE} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+ & \code{BLOBS3} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+ & \code{SEG7} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+\midrule
+\multirow{5}{*}{\code{tb_nn_autotrain}} & \code{XOR} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \multirow{5}{*}{همان دوره، وزن‌ها و پاسخ‌های مدل مرجع} \\
+ & \code{PARITY3} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+ & \code{CIRCLE} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+ & \code{BLOBS3} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+ & \code{SEG7} & \textcolor{citegreen}{\textbf{\lr{PASS}}} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{شکل موج بلوک‌های پایه}\label{sec:wave-blocks}
+
+\paragraph{نورون.}
+شکل~\ref{fig:wave-neuron} دو محاسبهٔ پیاپی نورون \en{ReLU} تست‌بنچ \code{tb_neuron} را با پنج ورودی نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_neuron.png}
+\caption{شکل موج \code{tb_neuron}: دو محاسبهٔ پیاپی یک نورون با $N=5$ ورودی. سیگنال‌های بخش میانی داخل نورون \en{ReLU} و دو سیگنال آخر خروجی نورون سیگموید هستند.}
+\label{fig:wave-neuron}
+\end{figure}
+
+\noindent\textbf{تحلیل.} با پالس \code{start} نورون از \code{IDLE} به \code{ACCUM} می‌رود و در پنج کلاک بعد، هم‌زمان با \code{x_valid}، انباره مقادیر $32\times22=704$، سپس $704+(-1)(31)=673$، $1317$، $1359$ و $1251$ را می‌گیرد؛ \code{x_last} همراه با آخرین ورودی فعال است. در حالت \code{FINISH}، \code{output_stage} مقدار $(1251 - 31\times16 + 8)/16 \approx 47$ را محاسبه می‌کند که پس از \en{ReLU} در \code{y_relu} ثبت می‌شود و پالس \code{done_relu} صادر می‌شود. نورون سیگموید هم‌زمان مقدار $\mathrm{LUT}[47]=15$ (یعنی $0.94$) را تولید کرده است. فاصلهٔ \code{start} تا \code{done} دقیقاً هفت کلاک، یعنی $N+2$، است. در محاسبهٔ دوم ورودی خالص منفی ($-7$) است؛ بنابراین خروجی \en{ReLU} صفر و خروجی سیگموید $\mathrm{LUT}[-7]=6$ (یعنی $0.375$) است.
+
+\paragraph{لایه.}
+شکل~\ref{fig:wave-layer} عملکرد یک لایهٔ چهارنورونی با سه ورودی را نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_layer.png}
+\caption{شکل موج \code{tb_layer}: لایه‌ای با سه ورودی و چهار نورون \en{ReLU}. \code{x_sel} ورودی‌ای است که در هر کلاک به همهٔ نورون‌ها داده می‌شود و \code{w_sel} وزن متناظر هر نورون است.}
+\label{fig:wave-layer}
+\end{figure}
+
+\noindent\textbf{تحلیل.} پس از \code{start}، ماشین حالت لایه به \code{RUN} می‌رود و اندیس \code{idx} مقادیر ۰، ۱ و ۲ را می‌گیرد. در هر کلاک یک ورودی (\code{x_sel}: ۳۹، ۱۹ و ۱۷) به هر چهار نورون و چهار وزن متفاوت (\code{w_sel}) به آن‌ها داده می‌شود. سپس لایه در \code{WAIT_DONE} منتظر می‌ماند تا هر چهار بیت \code{n_done} با هم یک شوند و خروجی \code{y_relu} برابر $\{44, 67, 36, 0\}$ ظاهر می‌شود. نکتهٔ مهم این است که تست‌بنچ بلافاصله پس از \code{start} مقدار \code{x_in} را به $\{-1,-1,-1\}$ تغییر می‌دهد، اما \code{x_sel} همچنان مقادیر ثبت‌شده را نشان می‌دهد؛ این رفتار تأیید می‌کند که لایه ورودی را در کلاک شروع ثبت کرده است. تأخیر از \code{start} تا \code{done_relu} پنج کلاک، یعنی $N_{in}+2$، است.
+
+\paragraph{شبکهٔ استنتاج با وزن ثابت.}
+شکل~\ref{fig:wave-nntop} پاسخ شبکهٔ \code{nn_top} به چهار الگوی ورودی \en{XOR} را نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_nn_top.png}
+\caption{شکل موج \code{tb_nn_top}: شبکهٔ $2\text{-}2\text{-}1$ با وزن‌های ثابت \code{weights_pkg} برای چهار الگوی \en{XOR} (مقادیر \en{Q4.4}؛ ۱۶ یعنی یک).}
+\label{fig:wave-nntop}
+\end{figure}
+
+\noindent\textbf{تحلیل.} برای ورودی $(0,1)$ لایهٔ پنهان $h=(16,0)$ و خروجی $y=16$ (یک) است؛ برای $(1,1)$ لایهٔ پنهان $h=(32,16)$، یعنی $(2,1)$، و خروجی $\mathrm{ReLU}(2-2\times1)=0$ است؛ این دقیقاً رابطهٔ~\eqref{eq:xorweights} است. زنجیر شدن لایه‌ها نیز دیده می‌شود: \code{l1_done} چهار کلاک پس از \code{start} و \code{done} چهار کلاک پس از آن فعال می‌شود؛ زیرا هر لایه دو ورودی دارد ($2+2$ کلاک). این شبکه درست کار می‌کند، اما وزن‌هایش ثابت‌اند و نمی‌تواند چیزی بیاموزد.
+
+% ----------------------------------------------------------------------------
+\subsection{شکل موج یک گام آموزش}\label{sec:wave-trainer}
+شکل~\ref{fig:wave-step} یک گام کامل آموزش شبکهٔ $2\text{-}4\text{-}1$ را نشان می‌دهد: نخستین نمونهٔ دورهٔ اول، یعنی $x=(0,0)$ و $t=0$. این همان گامی است که در بخش~\ref{sec:example} به‌صورت عددی دنبال شد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_train_step.png}
+\caption{شکل موج \code{tb_nn_trainer} برای یک گام کامل آموزش \en{XOR} (۳۷ کلاک): گذر رو به جلو، خطای خروجی، انتشار رو به عقب، به‌روزرسانی و پایان.}
+\label{fig:wave-step}
+\end{figure}
+
+\noindent\textbf{تحلیل.} بردار \code{lstart} زنجیر شدن لایه‌ها را نشان می‌دهد: مقدار \code{100} شروع لایهٔ صفر، \code{010} پایان آن و شروع لایهٔ یک، و \code{001} پایان گذر رو به جلو است. ماشین حالت به ترتیب ۱۰ کلاک در \code{FWD}، یک کلاک در \code{OUT_DELTA}، ۸ کلاک در تناوب \code{BP_ACC}/\code{BP_MUL} (چهار نورون پنهان)، ۱۷ کلاک در \code{UPD} (۴ وزن و یک بایاس لایهٔ خروجی و سپس ۴ نورون با ۲ وزن و یک بایاس) و یک کلاک در \code{FINISH} می‌ماند؛ مجموع ۳۷ کلاک با رابطهٔ~\eqref{eq:latency} برابر است. در حالت \code{UPD} ثبات \code{w_addr} برای وزن‌ها یکی‌یکی از ۸ تا ۱۱ و پس از بارگذاری نشانی لایهٔ صفر، از ۰ تا ۷ پیش می‌رود و شمارندهٔ \code{k_cnt} نورون‌های لایهٔ صفر را می‌شمارد. تغییر \code{wm(8)} از ۱۸۴۳ به ۱۷۱۵، \code{bm(4)} از صفر به $-1024$ و \code{bm(0)} از ۴۱۰ به $-54$ دقیقاً همان مقادیر مثال عددی است. شکل~\ref{fig:wave-bp} بخش انتشار رو به عقب را با بزرگ‌نمایی بیشتر نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_backprop.png}
+\caption{بزرگ‌نمایی شکل~\ref{fig:wave-step} روی خطای خروجی و انتشار رو به عقب: عملوندها (\code{mul_a}، \code{mul_b}) و حاصل ضرب‌کنندهٔ مشترک در هر کلاک.}
+\label{fig:wave-bp}
+\end{figure}
+
+\noindent\textbf{تحلیل.} در هر کلاک ضرب‌کنندهٔ مشترک عملیات متفاوتی انجام می‌دهد:
+\begin{itemize}
+  \item \code{OUT_DELTA}: $\mathtt{mul\_a}=y-t=8$ و $\mathtt{mul\_b}=1.0=256$؛ حاصل ۲۰۴۸ پس از چهار بیت جابه‌جایی خطای خروجی $\delta=128$ ($0.5$) را می‌دهد.
+  \item \code{BP_ACC} با $j=0$: $\mathtt{mul\_a}=W=1843$ و $\mathtt{mul\_b}=\delta=128$؛ حاصل $235904$ در \code{bacc} انباشته می‌شود.
+  \item \code{BP_MUL}: مقدار گردشدهٔ \code{bacc} یعنی ۵۸ در مشتق \en{ReLU} ($256$) ضرب می‌شود و $\delta^{[0]}_0=58$ به دست می‌آید. این دو حالت برای $j=1,2,3$ تکرار می‌شوند و \code{w_addr} برای هر $j$ یک واحد جلو می‌رود.
+  \item برای $j=3$ مشتق صفر است ($\mathtt{mul\_b}=0$)، زیرا خروجی آن نورون پنهان صفر است؛ بنابراین خطای آن صفر می‌شود و وزن‌های ورودی‌اش تغییر نمی‌کنند.
+  \item در نخستین کلاک \code{UPD}: $\mathtt{mul\_a}=\delta=128$ و $\mathtt{mul\_b}=a_0=2$؛ حاصل ۲۵۶ پس از جابه‌جایی یک‌بیتی ($\eta=1/2$) از \code{wm(8)} کم می‌شود: $1843-128=1715$.
+\end{itemize}
+آرایهٔ \code{d} در طول این پنجره ثابت و برابر $\{58,-51,45,0,128\}$ دیده می‌شود. دلیل این است که تست‌بنچ پیش از آموزش، برای اندازه‌گیری تأخیر، همین نمونه را با همین وزن‌های اولیه یک بار پردازش کرده است و مقادیر جدید با مقادیر قبلی یکسان‌اند؛ این خود نشانهٔ قطعی بودن محاسبات است.
+
+% ----------------------------------------------------------------------------
+\subsection{شکل موج کل فرایند آموزش}\label{sec:wave-run}
+شکل~\ref{fig:wave-run} کل اجرای آموزش \en{XOR} در \code{tb_nn_trainer} را نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_train_run.png}
+\caption{شکل موج کل آموزش \en{XOR} (۲۲ دوره، حدود $46\,\mu\text{s}$ زمان شبیه‌سازی): امتیاز هر دوره، مجموع خطای مطلق به صورت منحنی و چهار وزن و بایاس لایهٔ خروجی.}
+\label{fig:wave-run}
+\end{figure}
+
+\noindent\textbf{تحلیل.} در پایان هر دوره، تعداد پاسخ‌های درست (\code{n_correct})، بیشینهٔ خطا (\code{max_err}) و مجموع خطای مطلق (\code{sum_abs_err}) به‌روز می‌شوند. منحنی \code{sum_abs_err} از ۳۲ (یعنی ۲) پس از دورهٔ اول، با نوساناتی کوچک، به ۷ در دورهٔ ۲۲ کاهش می‌یابد؛ در همین دوره همهٔ چهار نمونه درست‌اند و بیشینهٔ خطا به ۴ ($0.25$) می‌رسد و آموزش متوقف می‌شود. وزن‌های لایهٔ خروجی به‌تدریج از هم فاصله می‌گیرند: \code{wm(9)} و \code{wm(10)} به ترتیب به ۸۶۱۸ و ۹۲۹۰ (حدود $2.1$ و $2.3$) و \code{wm(8)} و \code{wm(11)} به $-1125$ و $-5637$ (حدود $-0.27$ و $-1.38$) می‌رسند؛ یعنی شبکه یاد گرفته است که اثر دو نورون پنهان را مثبت و اثر دو نورون دیگر را منفی کند، که ساختاری شبیه به جواب دستی رابطهٔ~\eqref{eq:xorweights} است. بایاس خروجی \code{bm(4)} الگوی دندانه‌اره‌ای دارد، زیرا هر نمونه با هدف صفر آن را پایین و هر نمونه با هدف یک آن را بالا می‌برد.
+
+% ----------------------------------------------------------------------------
+\subsection{شکل موج آموزش خودکار روی تراشه}\label{sec:wave-auto}
+در \code{tb_nn_autotrain} تست‌بنچ تنها کلاک، بازنشانی و یک پالس \code{go} می‌دهد. شکل~\ref{fig:wave-auto} کل این اجرا و شکل~\ref{fig:wave-epoch} دورهٔ اول آن را با بزرگ‌نمایی نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_autotrain_run.png}
+\caption{شکل موج \code{tb_nn_autotrain} برای \en{XOR}: سخت‌افزار پس از یک پالس \code{go} خودش را در ۲۲ دوره (۴۵۹۹ کلاک) آموزش می‌دهد و سپس از طریق درگاه پرس‌وجو پاسخ می‌دهد.}
+\label{fig:wave-auto}
+\end{figure}
+
+\noindent\textbf{تحلیل.} پس از پالس کوتاه \code{go} در ابتدای شبیه‌سازی، سیگنال \code{training} یک می‌شود و شمارندهٔ \code{epoch} بدون هیچ دخالتی از بیرون از ۰ تا ۲۲ بالا می‌رود. در هر دوره، شمارنده‌های امتیاز در آغاز گذر ارزیابی صفر و نمونه‌به‌نمونه افزایش می‌یابند؛ به همین دلیل به شکل دندانه‌اره دیده می‌شوند و قلهٔ \code{n_correct} در دوره‌های پایانی به ۴ می‌رسد. پس از دورهٔ ۲۲، \code{finished} و \code{converged} یک و \code{training} صفر می‌شود. در انتهای شکل، تست‌بنچ چهار پرس‌وجو روی درگاه \code{q_*} انجام می‌دهد و پاسخ‌ها با مدل مرجع مقایسه می‌شوند. زمان پایان آموزش در $46.04\,\mu\text{s}$ است که با ۴۵۹۹ کلاک محاسبه‌شده از رابطهٔ~\eqref{eq:autoclocks} یکسان است.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/wave_autotrain_epoch.png}
+\caption{بزرگ‌نمایی دورهٔ اول آموزش خودکار: چهار گام آموزش، چهار استنتاج ارزیابی و حالت \code{S_CHECK}.}
+\label{fig:wave-epoch}
+\end{figure}
+
+\noindent\textbf{تحلیل.} ترتیب‌دهنده برای هر نمونه یک کلاک در \code{S_ISSUE} (پالس \code{tr_start}) و سپس تا پایان کار \code{nn_trainer} در \code{S_WAIT} می‌ماند. در چهار نمونهٔ اول \code{tr_train} یک است و ماشین حالت داخلی تمام مسیر \code{FWD} تا \code{UPD} را طی می‌کند (هر کدام ۳۹ کلاک)؛ سپس \code{eval_pass} یک می‌شود و چهار استنتاج کوتاه (هر کدام ۱۳ کلاک) انجام می‌شود. ثبات \code{x_base} برای هر نمونه دو واحد (تعداد ورودی‌ها) جلو می‌رود؛ یعنی نشانی حافظهٔ نمونه‌ها بدون ضرب تولید می‌شود. در گذر ارزیابی \code{corr_cnt} به ۲ و \code{err_max} به ۹ می‌رسد و در پایان دوره \code{ep_cnt} یک می‌شود؛ این اعداد دقیقاً با سطر اول منحنی یادگیری \en{XOR} در جدول داده‌ها برابرند. طول دوره $4\times39+4\times13+1=209$ کلاک است.
+
+% ----------------------------------------------------------------------------
+\subsection{منحنی‌های یادگیری}\label{sec:curves}
+برای رسم منحنی‌های یادگیری، با اسکریپت \code{report/tools/learning_curves.do} در \en{ModelSim} یک فرمان \code{when} روی سیگنال \code{epoch} تست‌بنچ قرار داده شد تا امتیاز هر دوره مستقیماً از شبیه‌سازی ثبت شود. شکل~\ref{fig:curves-err} میانگین خطای مطلق هر خروجی و شکل~\ref{fig:curves-acc} درصد نمونه‌های درست را بر حسب دوره برای هر پنج مسئله نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}
+\begin{axis}[width=0.92\linewidth,height=7.2cm,
+    xmin=0,xmax=47,ymin=0,ymax=0.62,
+    xlabel={\rl{دوره}},ylabel={\rl{میانگین} $|y-t|$},
+    legend pos=north east,legend columns=1]
+  \addplot[thick,color=accent,mark=*,mark size=1.3pt] table[x=epoch,y expr=\thisrow{sum_err_r}/4,col sep=comma]{data/curve_XOR.csv};
+  \addlegendentry{XOR (2-4-1)}
+  \addplot[thick,color=red!70!black,mark=square*,mark size=1.2pt] table[x=epoch,y expr=\thisrow{sum_err_r}/8,col sep=comma]{data/curve_PARITY3.csv};
+  \addlegendentry{PARITY3 (3-8-8-1)}
+  \addplot[thick,color=green!50!black,mark=triangle*,mark size=1.6pt] table[x=epoch,y expr=\thisrow{sum_err_r}/64,col sep=comma]{data/curve_CIRCLE.csv};
+  \addlegendentry{CIRCLE (2-8-8-1)}
+  \addplot[thick,color=orange!85!black,mark=diamond*,mark size=1.6pt] table[x=epoch,y expr=\thisrow{sum_err_r}/72,col sep=comma]{data/curve_BLOBS3.csv};
+  \addlegendentry{BLOBS3 (2-6-3)}
+  \addplot[thick,color=violet,mark=pentagon*,mark size=1.5pt] table[x=epoch,y expr=\thisrow{sum_err_r}/100,col sep=comma]{data/curve_SEG7.csv};
+  \addlegendentry{SEG7 (7-12-10)}
+\end{axis}
+\end{tikzpicture}
+\end{latin}
+\caption{منحنی یادگیری: میانگین خطای مطلق هر خروجی ($\sum|y-t|$ تقسیم بر تعداد نمونه‌ها و خروجی‌ها) پس از هر دوره. داده‌ها مستقیماً از شبیه‌سازی \en{ModelSim} استخراج شده‌اند.}
+\label{fig:curves-err}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}
+\begin{axis}[width=0.92\linewidth,height=6.4cm,
+    xmin=0,xmax=47,ymin=0,ymax=105,
+    xlabel={\rl{دوره}},ylabel={\rl{نمونه‌های درست} (\%)},
+    legend pos=south east,legend columns=2]
+  \addplot[thick,color=accent,mark=*,mark size=1.3pt] table[x=epoch,y=acc,col sep=comma]{data/curve_XOR.csv};
+  \addlegendentry{XOR}
+  \addplot[thick,color=red!70!black,mark=square*,mark size=1.2pt] table[x=epoch,y=acc,col sep=comma]{data/curve_PARITY3.csv};
+  \addlegendentry{PARITY3}
+  \addplot[thick,color=green!50!black,mark=triangle*,mark size=1.6pt] table[x=epoch,y=acc,col sep=comma]{data/curve_CIRCLE.csv};
+  \addlegendentry{CIRCLE}
+  \addplot[thick,color=orange!85!black,mark=diamond*,mark size=1.6pt] table[x=epoch,y=acc,col sep=comma]{data/curve_BLOBS3.csv};
+  \addlegendentry{BLOBS3}
+  \addplot[thick,color=violet,mark=pentagon*,mark size=1.5pt] table[x=epoch,y=acc,col sep=comma]{data/curve_SEG7.csv};
+  \addlegendentry{SEG7}
+\end{axis}
+\end{tikzpicture}
+\end{latin}
+\caption{درصد نمونه‌های درست پس از هر دوره. آموزش هر مسئله در دوره‌ای پایان می‌یابد که همهٔ نمونه‌ها درست و بیشینهٔ خطا کمتر از آستانه باشد.}
+\label{fig:curves-acc}
+\end{figure}
+
+\noindent\textbf{تحلیل.} در همهٔ مسائل خطا با پیشرفت دوره‌ها به‌طور کلی کاهش می‌یابد؛ کاهش یکنواخت نیست، زیرا \en{SGD} با اندازهٔ دستهٔ یک پس از هر نمونه وزن‌ها را تغییر می‌دهد و گام‌های گسستهٔ \en{Q4.4} نیز نوسان کوچکی ایجاد می‌کنند. چند نکتهٔ قابل توجه:
+\begin{itemize}
+  \item \textbf{\lr{SEG7}} با ده کلاس از دقت ۱۰٪ (یک نمونهٔ درست) در دورهٔ اول، در دورهٔ ۱۱ به ۹۰٪ و در دورهٔ ۱۵ به ۱۰۰٪ می‌رسد، اما برای رساندن بیشینهٔ خطا به آستانهٔ $0.5$ تا دورهٔ ۲۹ آموزش ادامه می‌یابد؛ این نشان می‌دهد که معیار توقف، علاوه بر درستی، حاشیهٔ اطمینان را هم می‌سنجد.
+  \item \textbf{\lr{CIRCLE}} از ابتدا ۴۰ نمونه از ۶۴ را درست پاسخ می‌دهد که برابر تعداد نقاط بیرون دایره است؛ یعنی دقتی در حد پاسخ بدیهی «همیشه صفر». شبکه سپس مرز منحنی را تدریجاً یاد می‌گیرد و در دورهٔ ۳۲ همهٔ ۶۴ نقطه را درست طبقه‌بندی می‌کند.
+  \item \textbf{\lr{BLOBS3}} کندترین همگرایی (۴۶ دوره) را دارد، زیرا خوشه‌ها به هم نزدیک‌اند و چند نقطهٔ مرزی تا دوره‌های پایانی بین دو کلاس جابه‌جا می‌شوند (نوسان میان ۲۱ تا ۲۴ نمونهٔ درست از دورهٔ ۳۰ به بعد).
+  \item \textbf{\lr{PARITY3}} با وجود دو لایهٔ پنهان در ۲۰ دوره همگرا می‌شود؛ این نتیجه نشان می‌دهد که انتشار خطا میان دو لایهٔ پنهان درست کار می‌کند.
+\end{itemize}
+
+\paragraph{مقایسه با مدل نرم‌افزاری.}
+مقادیر هر دوره (تعداد پاسخ درست، بیشینه و مجموع خطا) با خروجی مدل پایتونی بیت‌دقیق مقایسه شد (اسکریپت \code{report/tools/curves_crosscheck.py}). از ۱۴۹ سطر داده، ۱۴۷ سطر کاملاً یکسان بودند. دو سطر باقی‌مانده آخرین دورهٔ \code{CIRCLE} و \code{BLOBS3} هستند. در این دو مسئله که بیش از ده نمونه دارند، تست‌بنچ بلافاصله پس از نوشتن امتیاز دورهٔ آخر و در همان چرخهٔ دلتا\enfoot{Delta cycle} \code{std.env.finish} را فراخوانی می‌کند و آن مقدار هرگز روی سیگنال ظاهر نمی‌شود. برای این دو سطر مقدار مدل به کار رفته است و درستی آن با پیام «\en{converged after ...}» تست‌بنچ (تعداد درست و بیشینهٔ خطا) تأیید شده است.
+
+% ----------------------------------------------------------------------------
+\subsection{عملکرد زمانی}\label{sec:perf}
+جدول~\ref{tab:results} نتایج آموزش هر پنج مسئله را خلاصه می‌کند. همهٔ اعداد از پیام‌های تست‌بنچ‌ها در \en{ModelSim} استخراج شده‌اند. ستون آخر زمان آموزش کامل را با فرض کلاک ۱۰۰ مگاهرتز نشان می‌دهد؛ این فرض تنها برای ارائهٔ مقیاس است و دستیابی به این فرکانس با ابزار سنتز بررسی نشده است.
+
+\begin{table}[H]
+\centering
+\caption{نتایج آموزش و تأخیرهای اندازه‌گیری‌شده در \en{ModelSim}.}
+\label{tab:results}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c c c c c c c}
+\toprule
+\textbf{مسئله} & \textbf{دوره} & \textbf{گام آموزش} & \textbf{کلاک/گام} & \textbf{کلاک/استنتاج} & \textbf{کلاک کل} & \textbf{زمان در \lr{100\,MHz}} \\
+\midrule
+\code{XOR} & 22 & 88 & 37 & 11 & 4599 & $46\,\mu\text{s}$ \\
+\code{PARITY3} & 20 & 160 & 228 & 26 & 41301 & $0.41\,\text{ms}$ \\
+\code{CIRCLE} & 32 & 2048 & 219 & 25 & 507937 & $5.08\,\text{ms}$ \\
+\code{BLOBS3} & 46 & 1104 & 79 & 13 & 106031 & $1.06\,\text{ms}$ \\
+\code{SEG7} & 29 & 290 & 392 & 24 & 121830 & $1.22\,\text{ms}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+شکل~\ref{fig:cost} هزینهٔ یک گام آموزش را بر حسب تعداد پارامترهای شبکه نشان می‌دهد. چون همهٔ عملیات رو به عقب و به‌روزرسانی از یک ضرب‌کننده عبور می‌کنند، هزینهٔ یک گام تقریباً با تعداد پارامترها متناسب است (حدود دو کلاک برای هر پارامتر)؛ در مقابل، تأخیر استنتاج تنها به مجموع پهنای لایه‌ها بستگی دارد، زیرا نورون‌های هر لایه موازی کار می‌کنند.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}
+\begin{axis}[width=0.82\linewidth,height=6.4cm,
+    xmin=0,xmax=245,ymin=0,ymax=430,
+    xlabel={\rl{تعداد پارامترها} ($N_W+N_B$)},ylabel={\rl{کلاک}},
+    legend pos=north west]
+  \addplot[only marks,mark=*,mark size=2.6pt,color=accent,
+           nodes near coords,point meta=explicit symbolic,
+           every node near coord/.append style={font=\scriptsize,anchor=south east}]
+    coordinates {(17,37)[XOR] (39,79)[BLOBS3] (105,219)[CIRCLE] (113,228)[PARITY3] (226,392)[SEG7]};
+  \addlegendentry{\rl{یک گام آموزش}}
+  \addplot[only marks,mark=square*,mark size=2.2pt,color=red!70!black]
+    coordinates {(17,11) (39,13) (105,25) (113,26) (226,24)};
+  \addlegendentry{\rl{یک استنتاج}}
+  \addplot[dashed,gray,domain=0:240,samples=2] {2*x};
+  \addlegendentry{$2\times$ \rl{پارامترها}}
+\end{axis}
+\end{tikzpicture}
+\end{latin}
+\caption{تعداد کلاک یک گام آموزش و یک استنتاج بر حسب تعداد پارامترهای شبکه. خط‌چین رابطهٔ تقریبی دو کلاک برای هر پارامتر است.}
+\label{fig:cost}
+\end{figure}
+
+\paragraph{اثر نرخ یادگیری.}
+برای بررسی اثر نرخ یادگیری، آموزش \en{XOR} با چهار مقدار \code{LR_SHIFT} در \en{ModelSim} تکرار شد (جدول~\ref{tab:lr}). در همهٔ اجراها بررسی گرادیان موفق بود. با نصف شدن نرخ یادگیری، تعداد دوره‌های لازم تقریباً دو برابر می‌شود؛ این رفتار با انتظار نظری برای گام‌های کوچک \en{SGD} سازگار است. از سوی دیگر، نرخ بزرگ همیشه بهتر نیست: طبق مدل بیت‌دقیق، با نرخ $1/2$ شبکه‌های \code{PARITY3} و \code{SEG7} در ۵۰۰ دوره همگرا نمی‌شوند، زیرا گام‌ها بیش از حد بزرگ‌اند. برای این شبکه‌های بزرگ‌تر نرخ $1/8$ انتخاب شده است که برای همهٔ بذرهای آزموده‌شده همگرا می‌شود.
+
+\begin{table}[H]
+\centering
+\caption{اثر نرخ یادگیری بر تعداد دوره‌های لازم برای آموزش \en{XOR} (شبیه‌سازی \en{ModelSim}).}
+\label{tab:lr}
+\small
+\begin{tabular}{c c c c}
+\toprule
+\code{LR_SHIFT} & \textbf{نرخ یادگیری $\eta$} & \textbf{دوره تا همگرایی} & \textbf{گام آموزش} \\
+\midrule
+1 & $1/2$ & 22 & 88 \\
+2 & $1/4$ & 46 & 184 \\
+3 & $1/8$ & 101 & 404 \\
+4 & $1/16$ & 197 & 788 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{پاسخ شبکه‌های آموزش‌دیده}\label{sec:answers}
+جدول~\ref{tab:xor-out} خروجی شبکهٔ \en{XOR} و شبکهٔ توازن سه‌بیتی را پس از آموزش نشان می‌دهد. همهٔ خروجی‌ها در سمت درست آستانهٔ $0.5$ قرار دارند. در \en{XOR} خطای بیشینه $0.25$ و در \code{PARITY3} برابر آستانهٔ $0.5$ است؛ معیار توقف تنها \emph{کافی بودن} حاشیه را می‌خواهد و آموزش بلافاصله پس از برآورده شدن آن متوقف می‌شود.
+
+\begin{table}[H]
+\centering
+\caption{خروجی شبکه‌های \en{XOR} و \code{PARITY3} پس از آموزش.}
+\label{tab:xor-out}
+\small
+\begin{tabular}{c c c @{\hspace{1.6cm}} c c c}
+\toprule
+\multicolumn{3}{c}{\textbf{\en{XOR} ($2\text{-}4\text{-}1$)}} & \multicolumn{3}{c}{\textbf{\code{PARITY3} ($3\text{-}8\text{-}8\text{-}1$)}} \\
+\cmidrule(lr){1-3}\cmidrule(lr){4-6}
+\textbf{ورودی} & \textbf{هدف} & \textbf{خروجی $y$} & \textbf{ورودی} & \textbf{هدف} & \textbf{خروجی $y$} \\
+\midrule
+\code{00} & 0 & $0.250$ & \code{000} & 0 & $0.375$ \\
+\code{01} & 1 & $0.9375$ & \code{001} & 1 & $0.5625$ \\
+\code{10} & 1 & $0.9375$ & \code{010} & 1 & $0.500$ \\
+\code{11} & 0 & $0.0625$ & \code{011} & 0 & $0.4375$ \\
+ & & & \code{100} & 1 & $0.500$ \\
+ & & & \code{101} & 0 & $0.4375$ \\
+ & & & \code{110} & 0 & $0.375$ \\
+ & & & \code{111} & 1 & $0.625$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+جدول~\ref{tab:seg7-out} پاسخ شبکهٔ $7\text{-}12\text{-}10$ به ده الگوی نمایشگر هفت‌قطعه‌ای را نشان می‌دهد. برای هر رقم، خروجیِ دارای بیشترین مقدار همان رقم درست است. کمترین حاشیهٔ اطمینان در ارقام ۵ و ۶ (رقیب با مقدار $0.5$) و ۸ و ۹ (خروجی برندهٔ کوچک) دیده می‌شود. الگوهای این ارقام تنها در یک قطعه با هم تفاوت دارند (۵ و ۶ در قطعهٔ \en{e}، ۶ و ۸ در قطعهٔ \en{b} و ۸ و ۹ در قطعهٔ \en{e})؛ بنابراین انتظار می‌رود شبکه دقیقاً در همین ارقام کمترین حاشیه را داشته باشد.
+
+\begin{table}[H]
+\centering
+\caption{پاسخ شبکهٔ \code{SEG7} پس از آموزش: بیشترین خروجی و قوی‌ترین رقیب برای هر رقم.}
+\label{tab:seg7-out}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+\textbf{رقم} & \textbf{قطعه‌ها (\en{a--g})} & \textbf{خروجی برنده} & \textbf{مقدار} & \textbf{قوی‌ترین رقیب} & \textbf{درست؟} \\
+\midrule
+0 & \code{1111110} & 0 & $0.750$ & ۸ ($0.375$) & \textcolor{citegreen}{\checkmark} \\
+1 & \code{0110000} & 1 & $0.750$ & ۷ ($0.4375$) & \textcolor{citegreen}{\checkmark} \\
+2 & \code{1101101} & 2 & $1.000$ & ۸ ($0.125$) & \textcolor{citegreen}{\checkmark} \\
+3 & \code{1111001} & 3 & $0.875$ & ۹ ($0.250$) & \textcolor{citegreen}{\checkmark} \\
+4 & \code{0110011} & 4 & $1.000$ & ۹ ($0.3125$) & \textcolor{citegreen}{\checkmark} \\
+5 & \code{1011011} & 5 & $0.750$ & ۶ ($0.500$) & \textcolor{citegreen}{\checkmark} \\
+6 & \code{1011111} & 6 & $0.875$ & ۸ ($0.500$) & \textcolor{citegreen}{\checkmark} \\
+7 & \code{1110000} & 7 & $0.8125$ & ۱ ($0.125$) & \textcolor{citegreen}{\checkmark} \\
+8 & \code{1111111} & 8 & $0.5625$ & ۰ ($0.1875$) & \textcolor{citegreen}{\checkmark} \\
+9 & \code{1111011} & 9 & $0.500$ & ۸ ($0.125$) & \textcolor{citegreen}{\checkmark} \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,211 @@
+% =============================================================================
+%  گزارش پروژهٔ درس CAD — پیاده‌سازی سخت‌افزاری شبکهٔ عصبی با آموزش روی تراشه
+%  کامپایل: XeLaTeX (در Overleaf: Menu → Compiler → XeLaTeX)، دو بار اجرا شود.
+% =============================================================================
+\documentclass[a4paper,12pt]{article}
+
+% ----------------------------------------------------------------------------
+%  مشخصات قابل ویرایش صفحهٔ عنوان (فقط همین چند خط را تغییر دهید)
+% ----------------------------------------------------------------------------
+\newcommand{\university}{[نام دانشگاه]}          % ← نام دانشگاه
+\newcommand{\faculty}{دانشکدهٔ مهندسی کامپیوتر}
+\newcommand{\coursename}{طراحی به کمک کامپیوتر (\lr{CAD})}
+\newcommand{\instructor}{دکتر سمیه کاشی}
+\newcommand{\semester}{نیمسال اول سال تحصیلی ۱۴۰۵--۱۴۰۶ (پاییز ۱۴۰۵)}
+\newcommand{\studentA}{امید بصفا}
+\newcommand{\studentAid}{۴۰۳۵۲۱۰۷۸}
+\newcommand{\studentB}{امیرعلی پازوکی}
+\newcommand{\studentBid}{۴۰۳۵۲۱۱۳۲}
+\newcommand{\reporttitle}{پیاده‌سازی سخت‌افزاری شبکهٔ عصبی چندلایه با آموزش روی تراشه}
+\newcommand{\reportsubtitle}{انتشار رو به عقب و به‌روزرسانی وزن‌ها با نزول گرادیان تصادفی در \lr{VHDL}}
+\newcommand{\shorttitle}{آموزش سخت‌افزاری شبکهٔ عصبی در \lr{VHDL}}
+\newcommand{\repourl}{https://github.com/Bardiya-basafa/Hardware-Neural-Network}
+% لوگوی دانشگاه: فایل figures/logo.png را اضافه کنید (در صورت نبودن، کادر جایگزین چاپ می‌شود)
+
+% ----------------------------------------------------------------------------
+%  بسته‌ها (xepersian باید آخرین بسته باشد)
+% ----------------------------------------------------------------------------
+\usepackage[a4paper,top=2.6cm,bottom=2.6cm,right=2.5cm,left=2.5cm,headheight=22pt,headsep=0.8cm,footskip=1.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,calc,backgrounds,automata,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=citegreen,urlcolor=linkblue,bookmarksnumbered=true,bookmarksdepth=2]{hyperref}
+\usepackage{xepersian}
+
+% ----------------------------------------------------------------------------
+%  قلم‌ها: وزیرمتن برای متن فارسی و لاتین، DejaVu Sans Mono برای کد
+%  (فایل‌های قلم در پوشهٔ fonts/ همراه پروژه هستند)
+% ----------------------------------------------------------------------------
+\settextfont[Path=fonts/,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Regular,BoldItalicFont=*-Bold]{Vazirmatn}
+\setdigitfont[Path=fonts/,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Regular,BoldItalicFont=*-Bold]{Vazirmatn}
+\setlatintextfont[Path=fonts/,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Regular,BoldItalicFont=*-Bold]{Vazirmatn}
+\setlatinmonofont[Path=fonts/,Extension=.ttf,UprightFont=*,BoldFont=*-Bold,ItalicFont=*,BoldItalicFont=*-Bold,Scale=0.86]{DejaVuSansMono}
+\defpersianfont\titlefont[Path=fonts/,Extension=.ttf,UprightFont=*-Black,BoldFont=*-Black]{Vazirmatn}
+\defpersianfont\lightfont[Path=fonts/,Extension=.ttf,UprightFont=*-Light,BoldFont=*-Regular]{Vazirmatn}
+
+% ----------------------------------------------------------------------------
+%  رنگ‌ها و ظاهر کلی
+% ----------------------------------------------------------------------------
+\definecolor{linkblue}{RGB}{20,70,140}
+\definecolor{citegreen}{RGB}{0,110,70}
+\definecolor{accent}{RGB}{20,70,140}
+\definecolor{accentlight}{RGB}{225,234,246}
+\definecolor{codebg}{RGB}{247,247,250}
+\definecolor{codeframe}{RGB}{200,205,215}
+\definecolor{kwcolor}{RGB}{0,70,160}
+\definecolor{cmcolor}{RGB}{90,120,90}
+\definecolor{strcolor}{RGB}{160,60,30}
+\definecolor{rowgray}{RGB}{243,245,248}
+
+\setstretch{1.45}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.35em}
+\setlist{itemsep=0.15em,topsep=0.4em,parsep=0.1em}
+
+% عنوان شکل‌ها و جدول‌ها
+\captionsetup{font=small,labelfont={bf,color=accent},labelsep=colon,skip=6pt}
+\captionsetup[table]{position=top}
+
+% سرصفحه و پاصفحه
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\small\color{gray}\shorttitle}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% فهرست برنامه‌ها (کدهای VHDL)
+\DeclareCaptionType[fileext=lol,placement=H]{codelisting}[برنامهٔ][فهرست برنامه‌ها]
+
+% ----------------------------------------------------------------------------
+%  فرمان‌های کمکی
+% ----------------------------------------------------------------------------
+% نام سیگنال، ماژول یا فایل در متن فارسی (چپ‌به‌راست با قلم ثابت‌عرض)
+\DeclareRobustCommand{\code}[1]{\lr{\texttt{\detokenize{#1}}}}
+% واژهٔ لاتین در متن فارسی
+\DeclareRobustCommand{\en}[1]{\lr{#1}}
+% وزیرمتن قلم مورب ندارد؛ تأکید با قلم سیاه نشان داده می‌شود
+\DeclareRobustCommand{\emph}[1]{\textbf{#1}}
+% معادل انگلیسی یک اصطلاح در پانویس، در نخستین کاربرد
+\newcommand{\enfoot}[1]{\LTRfootnote{#1}}
+
+% محیط کد VHDL
+\lstdefinestyle{vhdl}{
+  language=VHDL,
+  basicstyle=\ttfamily\footnotesize\setstretch{1.0},
+  keywordstyle=\color{kwcolor}\bfseries,
+  commentstyle=\color{cmcolor},
+  stringstyle=\color{strcolor},
+  morekeywords={rising_edge,resize,signed,unsigned,to_signed,to_integer,shift_left,shift_right,generate,all},
+  backgroundcolor=\color{codebg},
+  frame=single,rulecolor=\color{codeframe},framesep=4pt,
+  numbers=left,numberstyle=\tiny\color{gray},numbersep=6pt,
+  xleftmargin=1.6em,xrightmargin=0.3em,
+  columns=fullflexible,keepspaces=true,
+  showstringspaces=false,tabsize=2,breaklines=true,
+  aboveskip=0.3em,belowskip=0.2em
+}
+\lstset{style=vhdl}
+
+% جعبهٔ تأکید
+\newcommand{\keybox}[1]{%
+  \begin{center}\fcolorbox{accent}{accentlight}{\parbox{0.92\linewidth}{\setstretch{1.35}#1}}\end{center}}
+
+% سبک‌های مشترک TikZ
+\tikzset{
+  blk/.style={draw=accent,thick,rounded corners=3pt,fill=accentlight,align=center,inner sep=5pt,font=\small},
+  blkw/.style={draw=accent,thick,rounded corners=3pt,fill=white,align=center,inner sep=5pt,font=\small},
+  blkg/.style={draw=gray!70,thick,rounded corners=3pt,fill=gray!8,align=center,inner sep=5pt,font=\small},
+  arr/.style={-{Stealth[length=2.6mm]},thick,draw=black!75},
+  darr/.style={-{Stealth[length=2.6mm]},thick,dashed,draw=black!60},
+  lbl/.style={font=\scriptsize,align=center},
+}
+\pgfplotsset{
+  every axis/.append style={font=\small,grid=major,grid style={gray!25},
+    tick label style={font=\footnotesize},label style={font=\small},
+    legend style={font=\footnotesize,draw=gray!50,fill=white,fill opacity=0.9,text opacity=1}},
+}
+
+% ============================================================================
+\begin{document}
+
+% ------------------------------- صفحهٔ عنوان --------------------------------
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{center}
+    \IfFileExists{figures/logo.png}{%
+      \includegraphics[height=3.2cm]{figures/logo.png}%
+    }{%
+      \fcolorbox{gray!60}{white}{\parbox[c][2.8cm][c]{2.8cm}{\centering\color{gray}\small محل لوگوی\\دانشگاه}}%
+    }\\[0.6cm]
+    {\Large\bfseries \university}\\[0.15cm]
+    {\large \faculty}\\[1.6cm]
+
+    {\large گزارش پروژهٔ درس}\\[0.15cm]
+    {\Large\bfseries \coursename}\\[1.4cm]
+
+    \color{accent}\rule{0.82\textwidth}{1.2pt}\\[0.5cm]
+    {\titlefont\fontsize{21}{34}\selectfont \reporttitle}\\[0.35cm]
+    {\large\lightfont \reportsubtitle}\\[0.3cm]
+    \rule{0.82\textwidth}{1.2pt}\color{black}\\[1.6cm]
+
+    {\large استاد درس}\\[0.15cm]
+    {\Large\bfseries \instructor}\\[1.2cm]
+
+    {\large اعضای گروه}\\[0.3cm]
+    \begin{tabular}{r@{\hspace{2.2cm}}l}
+      \large\bfseries \studentA & \large شمارهٔ دانشجویی: \studentAid\\[0.25cm]
+      \large\bfseries \studentB & \large شمارهٔ دانشجویی: \studentBid
+    \end{tabular}\\[1.6cm]
+
+    \vfill
+    {\large \semester}
+  \end{center}
+\end{titlepage}
+
+% ------------------------------- پیش‌گفتار و فهرست‌ها --------------------------
+\pagenumbering{alph}
+\setcounter{page}{1}
+
+\section*{چکیده}
+\addcontentsline{toc}{section}{چکیده}
+\input{sections/00-abstract}
+
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\listofcodelistings
+\clearpage
+
+% ------------------------------- متن اصلی ----------------------------------
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{sections/01-introduction}
+\input{sections/02-method}
+\input{sections/03-vhdl}
+\input{sections/04-testbench}
+\input{sections/05-simulation}
+\input{sections/06-innovation}
+\input{sections/07-conclusion}
+\input{sections/08-references}
+\input{sections/09-principles}
+
+\end{document}

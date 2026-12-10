@@ -10,3 +10,6 @@ xsim.dir/
 # ModelSim GUI project (machine-specific absolute paths)
 *.mpf
 *.cr.mti
+
+# Python bytecode
+__pycache__/

@@ -1,0 +1,452 @@
+% ============================================================================
+\section{تحلیل کد \texorpdfstring{\lr{VHDL}}{VHDL}}\label{sec:vhdl}
+% ============================================================================
+کد پروژه به زبان \en{VHDL-2008} نوشته شده است \cite{ieee1076}. این نسخه از زبان برای ویژگی‌هایی مانند پارامتر عمومی از نوع \code{integer_vector}، فهرست حساسیت \code{process(all)}، عملگر کاهشی یگانی \code{and} و رویهٔ \code{std.env.finish} لازم است. در این بخش ابتدا ساختار کلی و سلسله‌مراتب ماژول‌ها معرفی می‌شود و سپس هر ماژول همراه با ورودی‌ها، خروجی‌ها و ساختار داخلی‌اش تحلیل می‌شود.
+
+% ----------------------------------------------------------------------------
+\subsection{ساختار کلی و سلسله‌مراتب ماژول‌ها}\label{sec:hierarchy}
+طرح شامل دو شبکهٔ مستقل است که از بلوک‌های پایهٔ مشترک ساخته شده‌اند (شکل~\ref{fig:hierarchy}):
+\begin{itemize}
+  \item \textbf{شبکهٔ آموزش‌پذیر:} \code{nn_train_top} $\leftarrow$ \code{nn_autotrain} (حافظهٔ نمونه‌ها و ترتیب‌دهندهٔ دوره‌ها) $\leftarrow$ \code{nn_trainer} (رو به جلو، انتشار رو به عقب و \en{SGD}) $\leftarrow$ \code{layer} $\leftarrow$ \code{neuron} $\leftarrow$ \code{mac_unit} و تابع فعال‌سازی؛
+  \item \textbf{شبکهٔ استنتاج با وزن ثابت:} \code{nn_top} که دو نمونه از همان \code{layer} را با وزن‌های ثابت بستهٔ \code{weights_pkg} به هم زنجیر می‌کند.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[node distance=7mm and 6mm, every node/.style={font=\small}]
+  % training chain
+  \node[blk] (top) {\texttt{nn\_train\_top}\\[-1pt]\scriptsize synthesis top, generic DATASET};
+  \node[blk,below=of top] (auto) {\texttt{nn\_autotrain}\\[-1pt]\scriptsize sample ROM + epoch sequencer};
+  \node[blk,below=of auto] (tr) {\texttt{nn\_trainer}\\[-1pt]\scriptsize forward + backprop + SGD};
+  \node[blkw,below left=8mm and -6mm of tr] (lay) {\texttt{layer} $\times L$\\[-1pt]\scriptsize for ... generate};
+  \node[blkw,below right=8mm and -4mm of tr] (der) {\texttt{activation\_deriv} $\times 2$\\[-1pt]\scriptsize $f'(a)$ from the output};
+  \node[blkw,below=of lay] (neu) {\texttt{neuron} $\times N_{l+1}$};
+  \node[blkw,below left=7mm and -10mm of neu] (mac) {\texttt{mac\_unit}};
+  \node[blkw,below right=7mm and -10mm of neu] (act) {\texttt{activation\_relu} /\\ \texttt{activation\_sigmoid}};
+  \draw[arr] (top) -- (auto); \draw[arr] (auto) -- (tr);
+  \draw[arr] (tr) -- (lay); \draw[arr] (tr) -- (der);
+  \draw[arr] (lay) -- (neu); \draw[arr] (neu) -- (mac); \draw[arr] (neu) -- (act);
+  % inference chain
+  \node[blkg,right=34mm of auto] (nntop) {\texttt{nn\_top}\\[-1pt]\scriptsize inference only, fixed weights};
+  \node[blkw,below=of nntop] (l2) {\texttt{layer} $\times 2$};
+  \draw[arr] (nntop) -- (l2);
+  \draw[darr] (l2.south) |- (neu.east);
+  % packages
+  \node[blkg,above=7mm of nntop,xshift=0mm,text width=44mm] (pk) {\textbf{packages}\\ \texttt{nn\_pkg} \;\; \texttt{datasets\_pkg} \;\; \texttt{weights\_pkg}};
+  \node[lbl,below=1mm of l2,xshift=12mm] {same \texttt{layer}/\texttt{neuron} blocks};
+\end{tikzpicture}
+\end{latin}
+\caption{سلسله‌مراتب ماژول‌های طرح. زنجیرهٔ سمت چپ شبکهٔ آموزش‌پذیر و بلوک خاکستری سمت راست شبکهٔ استنتاج با وزن ثابت است که از همان بلوک‌های \code{layer} و \code{neuron} استفاده می‌کند.}
+\label{fig:hierarchy}
+\end{figure}
+
+فایل‌های منبع به همراه نقش هر یک در جدول~\ref{tab:files} آمده‌اند. ترتیب کامپایل اهمیت دارد: ابتدا بسته‌ها و سپس ماژول‌ها از پایین به بالا.
+
+\begin{table}[H]
+\centering
+\caption{فایل‌های منبع طرح به ترتیب کامپایل.}
+\label{tab:files}
+\small
+\begin{tabularx}{\linewidth}{c c X}
+\toprule
+\textbf{فایل} & \textbf{خطوط} & \textbf{نقش} \\
+\midrule
+\code{nn_pkg.vhd} & 247 & نوع‌ها، قالب‌های عددی، توابع گرد کردن و اشباع، توابع توپولوژی و مقداردهی اولیه \\
+\code{datasets_pkg.vhd} & 258 & پنج مسئلهٔ آموزشی، ابرپارامترها و معیار همگرایی مشترک \\
+\code{weights_pkg.vhd} & 40 & وزن‌های ثابت شبکهٔ استنتاج \code{nn_top} \\
+\code{mac_unit.vhd} & 42 & واحد ضرب‌وجمع \\
+\code{activation_relu.vhd} & 20 & تابع \en{ReLU} (ترکیبی) \\
+\code{activation_sigmoid.vhd} & 51 & سیگموید با جدول ۲۵۶ خانه‌ای (ترکیبی) \\
+\code{activation_deriv.vhd} & 49 & مشتق تابع فعال‌سازی بر حسب خروجی \\
+\code{neuron.vhd} & 117 & یک نورون با \en{MAC} ترتیبی \\
+\code{layer.vhd} & 128 & لایهٔ تمام‌متصل با نورون‌های موازی \\
+\code{nn_top.vhd} & 71 & شبکهٔ استنتاج دولایه با وزن ثابت \\
+\code{nn_trainer.vhd} & 383 & شبکهٔ آموزش‌پذیر با عمق دلخواه \\
+\code{nn_autotrain.vhd} & 221 & حافظهٔ نمونه‌ها و ترتیب‌دهندهٔ آموزش خودکار \\
+\code{nn_train_top.vhd} & 68 & ماژول بالای سنتز برای آموزش روی تراشه \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{بسته‌ها}\label{sec:packages}
+
+\paragraph{بستهٔ \code{nn_pkg}.}
+این بسته پایهٔ همهٔ ماژول‌هاست و سه دسته تعریف را در بر دارد:
+\begin{itemize}
+  \item \textbf{نوع‌ها و ثابت‌ها:} \code{data_t} (\en{Q4.4})، \code{acc_t} (انبارهٔ ۲۴ بیتی با ۸ بیت محافظ برای جلوگیری از سرریز تا ۲۵۶ جمله)، \code{master_t} (\en{Q4.12}) و \code{delta_t} (\en{Q8.8})، به همراه آرایه‌های بی‌قید آن‌ها؛
+  \item \textbf{توابع حسابی:} \code{saturate} و \code{round_shift} مطابق رابطهٔ~\eqref{eq:round}؛ \code{output_stage} که بایاس را به انبارهٔ \en{MAC} می‌افزاید و نتیجه را گرد و اشباع‌شده به \en{Q4.4} برمی‌گرداند؛ و \code{to_data} که وزن \en{Q4.12} را به \en{Q4.4} تبدیل می‌کند؛
+  \item \textbf{توابع توپولوژی:} \code{n_weights}، \code{n_neurons}، \code{max_size} و جدول‌های آفست \code{w_base}، \code{b_base} و \code{a_base} که محل شروع وزن‌ها، بایاس‌ها و مقادیر هر لایه را در آرایه‌های تخت مشخص می‌کنند؛ همچنین \code{init_weights} که با یک مولد هم‌نهشتی خطی کوچک وزن‌های اولیه‌ای با اندازهٔ $0.125$ تا $0.61$ و علامت تصادفی می‌سازد \cite{lecun1998}.
+\end{itemize}
+همهٔ این توابع در زمان بسط طرح\enfoot{Elaboration} و تنها با اعداد صحیح محاسبه می‌شوند؛ بنابراین در سخت‌افزار نهایی هیچ ضرب‌کننده‌ای برای نشانی‌دهی ایجاد نمی‌کنند. برنامهٔ~\ref{lst:round} پیاده‌سازی گرد کردن را نشان می‌دهد.
+
+\begin{codelisting}
+\begin{latin}
+\begin{lstlisting}
+function round_shift (x : signed; n : natural) return signed is
+  variable t : signed(x'length downto 0);   -- one extra bit for the +0.5
+begin
+  if n = 0 then
+    return x;
+  end if;
+  t := resize(x, x'length + 1) + shift_left(to_signed(1, x'length + 1), n - 1);
+  return resize(shift_right(t, n), x'length);
+end function;
+\end{lstlisting}
+\end{latin}
+\caption{تابع \code{round_shift} در \code{nn_pkg}: جابه‌جایی حسابی به راست با گرد کردن نصف به بالا.}
+\label{lst:round}
+\end{codelisting}
+
+\paragraph{بستهٔ \code{datasets_pkg}.}
+این بسته هر مسئلهٔ آموزشی را با یک نام رشته‌ای (\code{"XOR"}، \code{"PARITY3"}، \code{"CIRCLE"}، \code{"BLOBS3"} و \code{"SEG7"}) انتخاب می‌کند و برای هر نام، توپولوژی (\code{ds_layers})، نمونه‌ها و اهداف (\code{ds_x}، \code{ds_t})، وزن‌های اولیه، نرخ یادگیری، حداکثر دوره و آستانهٔ خطا را برمی‌گرداند. توابع \code{is_correct} و \code{max_abs_err} معیار همگرایی بخش~\ref{sec:procedure} را پیاده می‌کنند و هم در تست‌بنچ و هم در سخت‌افزار به کار می‌روند. چون همه‌چیز با اعداد صحیح محاسبه می‌شود، همین توابع در سنتز محتوای حافظهٔ فقط‌خواندنی نمونه‌ها را نیز می‌سازند.
+
+\paragraph{بستهٔ \code{weights_pkg}.}
+این بسته وزن‌های ثابت شبکهٔ استنتاج \code{nn_top} را نگه می‌دارد. شبکهٔ $2\text{-}2\text{-}1$ آن مسئلهٔ \en{XOR} را به‌طور دقیق حل می‌کند:
+\begin{equation}\label{eq:xorweights}
+  h_0 = \mathrm{ReLU}(x_0 + x_1), \qquad
+  h_1 = \mathrm{ReLU}(x_0 + x_1 - 1), \qquad
+  y = \mathrm{ReLU}(h_0 - 2h_1).
+\end{equation}
+
+% ----------------------------------------------------------------------------
+\subsection{بلوک‌های پایه}\label{sec:blocks}
+
+\paragraph{واحد ضرب‌وجمع \code{mac_unit}.}
+این ماژول در هر لبهٔ بالارونده‌ای که \code{en='1'} باشد حاصل‌ضرب دو ورودی \en{Q4.4} را به انبارهٔ ۲۴ بیتی می‌افزاید و با \code{clear} یا \code{rst} انباره را صفر می‌کند (برنامهٔ~\ref{lst:mac}). این ساختار در بیشتر \en{FPGA}ها به یک بلوک \en{DSP} نگاشت می‌شود.
+
+\begin{codelisting}
+\begin{latin}
+\begin{lstlisting}
+process (clk)
+begin
+  if rising_edge(clk) then
+    if rst = '1' or clear = '1' then
+      acc_r <= (others => '0');
+    elsif en = '1' then
+      acc_r <= acc_r + resize(a * b, ACC_WIDTH);
+    end if;
+  end if;
+end process;
+\end{lstlisting}
+\end{latin}
+\caption{فرایند اصلی \code{mac_unit}: انبارهٔ ضرب‌وجمع با پاک‌سازی هم‌زمان.}
+\label{lst:mac}
+\end{codelisting}
+
+\paragraph{توابع فعال‌سازی.}
+\code{activation_relu} و \code{activation_sigmoid} رابط یکسانی دارند (ورودی \code{x_in} و خروجی \code{y_out}، هر دو از نوع \code{data_t}) و کاملاً ترکیبی‌اند؛ بنابراین قابل جایگزینی با یکدیگرند. \en{ReLU} تنها بیت علامت را بررسی می‌کند و سیگموید یک حافظهٔ فقط‌خواندنی ۲۵۶ خانه‌ای است که الگوی بیتی ورودی نشانی آن است. ماژول \code{activation_deriv} با پارامتر عمومی \code{ACTIVATION} مشتق را بر حسب خروجی محاسبه می‌کند: برای \en{ReLU} مقدار $1.0$ (یعنی ۲۵۶ در \en{Q8.8}) اگر $y>0$، و برای سیگموید حاصل‌ضرب $y\,(16-y)$ که مستقیماً در قالب \en{Q8.8} است.
+
+% ----------------------------------------------------------------------------
+\subsection{ماژول \texorpdfstring{\lr{\texttt{neuron}}}{neuron}}\label{sec:neuron}
+یک نورون، ورودی‌ها را به‌صورت ترتیبی و یکی در هر کلاک دریافت می‌کند، آن‌ها را در وزن متناظر ضرب و جمع می‌کند، بایاس را می‌افزاید و از تابع فعال‌سازی عبور می‌دهد. پورت‌های آن در جدول~\ref{tab:neuron} و مسیر داده‌اش در شکل~\ref{fig:neuron} آمده است.
+
+\begin{table}[H]
+\centering
+\caption{پارامتر عمومی و پورت‌های ماژول \code{neuron}.}
+\label{tab:neuron}
+\small
+\begin{tabularx}{\linewidth}{c c c X}
+\toprule
+\textbf{نام} & \textbf{جهت} & \textbf{نوع} & \textbf{توضیح} \\
+\midrule
+\code{ACTIVATION} & \en{generic} & \code{string} & \code{"RELU"} یا \code{"SIGMOID"} \\
+\code{clk}, \code{rst} & \en{in} & \code{std_logic} & کلاک و بازنشانی هم‌زمان \\
+\code{start} & \en{in} & \code{std_logic} & پالس شروع در حالت بیکار؛ انباره پاک می‌شود \\
+\code{x_valid} & \en{in} & \code{std_logic} & ورودی و وزن این کلاک معتبرند \\
+\code{x_last} & \en{in} & \code{std_logic} & همراه با آخرین ورودی فعال می‌شود \\
+\code{x_in}, \code{w_in} & \en{in} & \code{data_t} & ورودی و وزن متناظر (\en{Q4.4}) \\
+\code{bias} & \en{in} & \code{data_t} & بایاس نورون \\
+\code{y_out} & \en{out} & \code{data_t} & خروجی پس از تابع فعال‌سازی (تا محاسبهٔ بعدی ثابت می‌ماند) \\
+\code{done} & \en{out} & \code{std_logic} & پالس یک‌کلاکی پایان محاسبه \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[node distance=6mm and 9mm]
+  \node (xin) {\texttt{x\_in}};
+  \node[below=6mm of xin] (win) {\texttt{w\_in}};
+  \coordinate (xw) at ($(xin)!0.5!(win)$);
+  \node[blk,right=10mm of xw,circle,minimum size=9mm,inner sep=0pt] (mul) {$\times$};
+  \node[blk,right=of mul,minimum height=11mm] (acc) {\texttt{acc}\\[-1pt]\scriptsize 24-bit reg};
+  \node[circle,draw=accent,thick,minimum size=7mm,inner sep=0pt,right=8mm of acc] (add) {$+$};
+  \node[blk,right=of add,minimum height=11mm] (os) {\texttt{output\_stage}\\[-1pt]\scriptsize $+b$, round, saturate};
+  \node[blk,right=of os,minimum height=11mm] (act) {ReLU /\\ sigmoid LUT};
+  \node[blk,right=of act,minimum height=11mm] (yreg) {\texttt{y\_out}\\[-1pt]\scriptsize register};
+  \node[above=6mm of add] (bias) {\texttt{bias}};
+  \draw[arr] (xin) -| (mul); \draw[arr] (win) -| (mul);
+  \draw[arr] (mul) -- (acc);
+  \draw[arr] (acc.east) -- (add.west);
+  \draw[arr] (acc.south) -- ++(0,-0.45) -| (mul.south);
+  \draw[arr] (bias) -- (os.north west);
+  \draw[arr] (add) -- (os); \draw[arr] (os) -- (act); \draw[arr] (act) -- (yreg);
+  \node[blkg,below=12mm of os] (fsm) {FSM: \texttt{IDLE} $\rightarrow$ \texttt{ACCUM} $\rightarrow$ \texttt{FINISH}};
+  \draw[darr] (fsm.west) -| node[lbl,pos=0.75,left] {\texttt{clear}, \texttt{en}} (acc.south east);
+  \draw[darr] (fsm.east) -| node[lbl,pos=0.75,right] {load, \texttt{done}} (yreg.south);
+  \node[lbl,above=0mm of mul,yshift=4mm] {\texttt{mac\_unit}};
+  \begin{scope}[on background layer]
+    \node[draw=gray!60,dashed,rounded corners,fit=(mul)(acc),inner sep=4mm] {};
+  \end{scope}
+\end{tikzpicture}
+\end{latin}
+\caption{مسیر داده و کنترل ماژول \code{neuron}. جمع با بایاس، گرد کردن، اشباع و تابع فعال‌سازی ترکیبی‌اند و نتیجه در حالت \code{FINISH} در ثبات خروجی نوشته می‌شود.}
+\label{fig:neuron}
+\end{figure}
+
+ماشین حالت نورون سه حالت دارد. در حالت \code{IDLE} با دریافت \code{start} انباره پاک و به حالت \code{ACCUM} منتقل می‌شود؛ در \code{ACCUM} در هر کلاک که \code{x_valid} فعال است یک ضرب‌وجمع انجام می‌شود و با \code{x_last} به حالت \code{FINISH} می‌رود؛ در \code{FINISH} خروجی تابع فعال‌سازی در \code{y_out} ثبت و \code{done} برای یک کلاک فعال می‌شود. بنابراین برای $N$ ورودی، \code{done} دقیقاً $N+2$ کلاک پس از \code{start} فعال می‌شود؛ این تأخیر در تست‌بنچ بررسی و در شکل~\ref{fig:wave-neuron} مشاهده می‌شود.
+
+% ----------------------------------------------------------------------------
+\subsection{ماژول \texorpdfstring{\lr{\texttt{layer}}}{layer}}\label{sec:layer}
+یک لایهٔ تمام‌متصل، با یک حلقهٔ \code{for ... generate} به تعداد \code{N_NEURONS} نورون می‌سازد که همگی \emph{هم‌زمان} روی یک بردار ورودی کار می‌کنند. ماشین حالت لایه (\code{IDLE}، \code{RUN} و \code{WAIT_DONE}) بردار ورودی را در کلاک شروع در ثبات \code{x_reg} نگه می‌دارد، اندیس \code{idx} را از صفر تا $N_{in}-1$ می‌شمارد و در هر کلاک ورودی \code{x_reg(idx)} را به همهٔ نورون‌ها و وزن \code{w_in(j*N_INPUTS + idx)} را به نورون $j$ می‌دهد. خروجی \code{done} حاصل \code{and} یگانی سیگنال‌های \code{done} همهٔ نورون‌هاست؛ زیرا همهٔ آن‌ها در یک کلاک کار را تمام می‌کنند. تأخیر لایه $N_{in}+2$ کلاک است. پارامترهای عمومی و پورت‌های این ماژول در جدول~\ref{tab:layer} آمده است.
+
+\begin{table}[H]
+\centering
+\caption{پارامترهای عمومی و پورت‌های ماژول \code{layer}.}
+\label{tab:layer}
+\small
+\begin{tabularx}{\linewidth}{c c c X}
+\toprule
+\textbf{نام} & \textbf{جهت} & \textbf{نوع} & \textbf{توضیح} \\
+\midrule
+\code{N_INPUTS}, \code{N_NEURONS} & \en{generic} & \code{positive} & ابعاد لایه \\
+\code{ACTIVATION} & \en{generic} & \code{string} & تابع فعال‌سازی همهٔ نورون‌ها \\
+\code{start} & \en{in} & \code{std_logic} & پالس شروع؛ \code{x_in} در همین کلاک نمونه‌برداری می‌شود \\
+\code{x_in} & \en{in} & \code{data_array_t} & بردار ورودی با \code{N_INPUTS} عنصر \\
+\code{w_in} & \en{in} & \code{data_array_t} & وزن‌ها به صورت تخت: \code{w_in(j*N_INPUTS + i)} \\
+\code{b_in} & \en{in} & \code{data_array_t} & یک بایاس برای هر نورون \\
+\code{y_out} & \en{out} & \code{data_array_t} & خروجی همهٔ نورون‌ها \\
+\code{done} & \en{out} & \code{std_logic} & پالس پایان؛ $N_{in}+2$ کلاک پس از \code{start} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+وزن‌ها و بایاس‌ها \emph{پورت} هستند، نه پارامتر عمومی. به این ترتیب همین ماژول هم در \code{nn_top} با وزن‌های ثابت (که در سنتز به ثابت تبدیل می‌شوند) و هم در \code{nn_trainer} با وزن‌هایی که در زمان اجرا تغییر می‌کنند قابل استفاده است.
+
+% ----------------------------------------------------------------------------
+\subsection{ماژول \texorpdfstring{\lr{\texttt{nn\_top}}}{nn\_top}: استنتاج با وزن ثابت}\label{sec:nntop}
+این ماژول دو نمونه از \code{layer} را زنجیر می‌کند: \code{done} لایهٔ اول به \code{start} لایهٔ دوم و \code{y_out} لایهٔ اول به \code{x_in} لایهٔ دوم وصل است. وزن‌ها ثابت‌های بستهٔ \code{weights_pkg} (رابطهٔ~\eqref{eq:xorweights}) هستند. ورودی‌های آن \code{start} و \code{x_in} (دو عنصر \en{Q4.4}) و خروجی‌هایش \code{y_out} و \code{done} است. این ماژول نمایندهٔ رویکرد متداول «آموزش در نرم‌افزار و بارگذاری وزن‌ها» است و در بخش~\ref{sec:innovation} با شبکهٔ آموزش‌پذیر مقایسه می‌شود.
+
+% ----------------------------------------------------------------------------
+\subsection{ماژول \texorpdfstring{\lr{\texttt{nn\_trainer}}}{nn\_trainer}: شبکهٔ آموزش‌پذیر}\label{sec:trainer}
+این ماژول قلب پروژه است و گذر رو به جلو، انتشار رو به عقب و به‌روزرسانی \en{SGD} را برای شبکه‌ای با هر عمق انجام می‌دهد. پارامترهای عمومی و پورت‌های آن در جدول~\ref{tab:trainer} آمده است.
+
+\begin{table}[H]
+\centering
+\caption{پارامترهای عمومی و پورت‌های ماژول \code{nn_trainer}.}
+\label{tab:trainer}
+\small
+\begin{tabularx}{\linewidth}{c c c X}
+\toprule
+\textbf{نام} & \textbf{جهت} & \textbf{نوع} & \textbf{توضیح} \\
+\midrule
+\code{LAYER_SIZES} & \en{generic} & \code{integer_vector} & توپولوژی، مثلاً \code{(2, 8, 8, 1)}؛ دست‌کم دو عنصر \\
+\code{HIDDEN_ACT}, \code{OUTPUT_ACT} & \en{generic} & \code{string} & تابع فعال‌سازی لایه‌های پنهان و لایهٔ خروجی \\
+\code{LR_SHIFT} & \en{generic} & \code{natural} & نرخ یادگیری $\eta=2^{-\mathrm{LR\_SHIFT}}$ \\
+\code{W_INIT}, \code{B_INIT} & \en{generic} & \code{master_array_t} & وزن‌ها و بایاس‌های اولیه (طول آن‌ها بررسی می‌شود) \\
+\midrule
+\code{start} & \en{in} & \code{std_logic} & پالس شروع؛ \code{x_in}، \code{t_in} و \code{train} در همین کلاک ثبت می‌شوند \\
+\code{train} & \en{in} & \code{std_logic} & \code{'1'}: گام کامل آموزش؛ \code{'0'}: فقط استنتاج \\
+\code{x_in}, \code{t_in} & \en{in} & \code{data_array_t} & نمونهٔ ورودی و هدف (\en{Q4.4}) \\
+\code{y_out} & \en{out} & \code{data_array_t} & خروجی شبکه \\
+\code{done}, \code{busy} & \en{out} & \code{std_logic} & پالس پایان کار (پس از به‌روزرسانی) و نشانگر مشغول بودن \\
+\code{w_out}, \code{b_out} & \en{out} & \code{master_array_t} & وزن‌ها و بایاس‌های فعلی (\en{Q4.12}) برای بازخوانی و راستی‌آزمایی \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{ساختار داخلی.}
+شکل~\ref{fig:trainer-dp} ساختار داخلی این ماژول را نشان می‌دهد. مسیر رو به جلو با یک حلقهٔ \code{for ... generate} به ازای هر لایه یک نمونه \code{layer} می‌سازد و آن‌ها را با بردار \code{lstart} زنجیر می‌کند: بیت $l$ شروع لایهٔ $l$ و بیت $l+1$ همان \code{done} لایهٔ $l$ است. وزن‌های اصلی \en{Q4.12} در ثبات‌های \code{wm} و \code{bm} نگهداری و پیش از ورود به لایه‌ها با \code{to_data} به \en{Q4.4} گرد می‌شوند. خروجی همهٔ لایه‌ها در یک آرایهٔ تخت به نام \code{acts} ذخیره می‌شود که سطح صفر آن ورودی ثبت‌شده است. خطاها در آرایهٔ \code{d} با همان چیدمان بایاس‌ها نگهداری می‌شوند و جمع رو به عقب در انبارهٔ ۴۰ بیتی \code{bacc} انجام می‌شود.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[node distance=7mm and 9mm]
+  \node[blk,minimum width=26mm] (wm) {\texttt{wm} / \texttt{bm}\\[-1pt]\scriptsize Q4.12 master regs};
+  \node[blk,right=14mm of wm,minimum width=46mm] (fwd) {forward datapath\\[-1pt]\scriptsize \texttt{layer 0} $\rightarrow$ \texttt{layer 1} $\rightarrow\cdots$};
+  \node[blk,right=of fwd] (acts) {\texttt{acts}\\[-1pt]\scriptsize all levels};
+  \draw[arr] (wm) -- node[lbl,above] {\texttt{to\_data}} node[lbl,below] {Q4.4} (fwd);
+  \draw[arr] (fwd) -- (acts);
+  \node[blk,below=16mm of fwd,minimum width=34mm,minimum height=12mm] (mux) {operand mux\\[-1pt]\scriptsize selected by \texttt{state}};
+  \node[blk,below=of mux,circle,minimum size=12mm,inner sep=0pt] (mul) {$\times$\\[-2pt]\tiny 16$\times$16};
+  \node[blk,right=of mul] (bacc) {\texttt{bacc}\\[-1pt]\scriptsize 40-bit back-sum};
+  \node[blk,left=of mul] (d) {\texttt{d}\\[-1pt]\scriptsize deltas, Q8.8};
+  \node[blkw,below=6mm of acts,xshift=6mm] (der) {\texttt{activation\_deriv}\\[-1pt]\scriptsize $f'(y_k)$, $f'(a_j)$};
+  \draw[arr] (acts.south) |- ([yshift=2mm]mux.east);
+  \draw[arr] (acts.east) -| (der.north);
+  \draw[arr] (der.south) |- ([yshift=-2mm]mux.east);
+  \draw[arr] (wm.south) |- ([yshift=2mm]mux.west);
+  \draw[arr] (d.north) |- ([yshift=-2mm]mux.west);
+  \draw[arr] (mux) -- node[lbl,right] {\texttt{mul\_a}, \texttt{mul\_b}} (mul);
+  \draw[arr] (mul) -- node[lbl,above] {\texttt{prod}} (bacc);
+  \draw[arr] (bacc.north) |- node[lbl,pos=0.25,right] {BP\_MUL} ([yshift=-4.5mm]mux.east);
+  \draw[arr] (mul) -- node[lbl,above] {OUT\_DELTA,} node[lbl,below] {BP\_MUL} (d);
+  \draw[arr] (mul.south) -- ++(0,-0.55) -| node[lbl,pos=0.25,below] {UPD: \texttt{sgd\_step}} ([xshift=-6mm]wm.south);
+  \node[blkg,left=12mm of mux,yshift=-1mm] (fsm) {control FSM\\[-1pt]\scriptsize \texttt{l\_cnt}, \texttt{k\_cnt},\\[-2pt]\scriptsize \texttt{j\_cnt}, \texttt{w\_addr}};
+  \draw[darr] (fsm) -- (mux);
+\end{tikzpicture}
+\end{latin}
+\caption{ساختار داخلی \code{nn_trainer}. همهٔ عملیات انتشار رو به عقب و به‌روزرسانی از یک ضرب‌کنندهٔ مشترک عبور می‌کنند و ماشین حالت در هر کلاک عملوندهای آن را انتخاب می‌کند.}
+\label{fig:trainer-dp}
+\end{figure}
+
+\paragraph{ماشین حالت کنترل.}
+ماشین حالت هفت حالت دارد (شکل~\ref{fig:trainer-fsm}). در \code{IDLE} نمونه ثبت و لایهٔ صفر در همان کلاک آغاز می‌شود؛ در \code{FWD} منتظر پایان آخرین لایه می‌ماند؛ در \code{OUT_DELTA} برای هر خروجی یک خطا محاسبه می‌شود؛ حالت‌های \code{BP_ACC} و \code{BP_MUL} به‌تناوب جمع رو به عقب و ضرب در مشتق را برای هر نورون پنهان، از لایهٔ بالا به پایین، انجام می‌دهند؛ در \code{UPD} همهٔ وزن‌ها و بایاس‌ها یکی‌یکی به‌روزرسانی می‌شوند و \code{FINISH} پالس \code{done} را تولید می‌کند. اگر \code{train='0'} باشد، از \code{FWD} مستقیماً به \code{FINISH} می‌رود و تنها استنتاج انجام می‌شود.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[st/.style={draw=accent,thick,fill=accentlight,rounded corners=6pt,minimum width=20mm,minimum height=8mm,font=\small\ttfamily},
+                    tl/.style={font=\scriptsize,align=center},>={Stealth[length=2.4mm]}]
+  \node[st] (idle) at (0,0) {IDLE};
+  \node[st] (fwd) at (3.6,0) {FWD};
+  \node[st] (od) at (7.6,0) {OUT\_DELTA};
+  \node[st] (acc) at (7.6,-2.6) {BP\_ACC};
+  \node[st] (mul) at (3.6,-2.6) {BP\_MUL};
+  \node[st] (upd) at (3.6,-5.0) {UPD};
+  \node[st] (fin) at (0,-2.6) {FINISH};
+  \draw[->,thick] (idle) -- node[tl,above] {start=1} node[tl,below] {latch x, t} (fwd);
+  \draw[->,thick] (fwd) -- node[tl,above] {last layer done} node[tl,below] {train=1} (od);
+  \draw[->,thick] (fwd) -- node[tl,left,pos=0.35] {train=0} (fin);
+  \draw[->,thick] (od) -- node[tl,right] {all outputs,\\ hidden layers} (acc);
+  \draw[->,thick] (od.south east) .. controls (10.2,-4.5) and (7,-5.2) .. node[tl,right,pos=0.3] {single-layer\\ net} (upd.east);
+  \draw[->,thick] (acc) -- node[tl,above] {sum over $k$} node[tl,below] {complete} (mul);
+  \draw[->,thick] (mul.north east) to[bend left=25] node[tl,above] {next $j$ / layer} (acc.north west);
+  \draw[->,thick] (mul) -- node[tl,right] {all deltas known} (upd);
+  \draw[->,thick] (upd.west) -| node[tl,below,pos=0.25] {layer 0 bias done} (fin.south);
+  \draw[->,thick] (fin) -- node[tl,left] {done=1} (idle);
+  \draw[->,thick] (od) edge[loop above] node[tl] {next $k$} (od);
+  \draw[->,thick] (acc) edge[loop right] node[tl] {next $k$} (acc);
+  \draw[->,thick] (upd) edge[loop below] node[tl] {next weight / bias} (upd);
+  \draw[->,thick] (fwd) edge[loop above] node[tl] {wait} (fwd);
+\end{tikzpicture}
+\end{latin}
+\caption{نمودار حالت ماشین کنترل \code{nn_trainer}. همهٔ خطاها پیش از نخستین به‌روزرسانی وزن محاسبه می‌شوند.}
+\label{fig:trainer-fsm}
+\end{figure}
+
+\paragraph{ضرب‌کنندهٔ مشترک.}
+در یک فرایند ترکیبی (\code{process(all)}) عملوندهای ضرب‌کننده بر اساس حالت فعلی انتخاب می‌شوند (جدول~\ref{tab:operands}). خروجی \code{prod} یک عدد ۳۲ بیتی است که بسته به حالت، به انبارهٔ \code{bacc}، آرایهٔ خطاها یا ثبات وزن‌ها می‌رود.
+
+\begin{table}[H]
+\centering
+\caption{عملوندهای ضرب‌کنندهٔ مشترک در هر حالت.}
+\label{tab:operands}
+\small
+\begin{tabular}{c c c c r}
+\toprule
+\textbf{حالت} & \code{mul_a} & \code{mul_b} & \textbf{قالب حاصل} & \textbf{مقصد} \\
+\midrule
+\code{OUT_DELTA} & $y_k - t_k$ (\en{Q.4}) & $f'(y_k)$ یا $1.0$ (\en{Q.8}) & \en{Q.12} & \code{d} (گرد به \en{Q.8}) \\
+\code{BP_ACC} & $W^{[l]}_{kj}$ (\en{Q.12}) & $\delta^{[l]}_k$ (\en{Q.8}) & \en{Q.20} & \code{bacc += prod} \\
+\code{BP_MUL} & $\mathrm{round}(\mathit{bacc})$ (\en{Q.8}) & $f'(a^{[l]}_j)$ (\en{Q.8}) & \en{Q.16} & \code{d} (گرد به \en{Q.8}) \\
+\code{UPD} & $\delta^{[l]}_k$ (\en{Q.8}) & $a^{[l]}_j$ یا $1.0$ (\en{Q.4}) & \en{Q.12} & \code{wm}/\code{bm} با \code{sgd_step} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{نشانی‌دهی بدون ضرب.}
+ماشین حالت هیچ‌گاه اندیس‌ها را در هم ضرب نمی‌کند. نشانی وزن \code{w_addr} یک ثبات است که در حالت \code{UPD} یکی‌یکی افزایش می‌یابد (وزن‌های یک لایه پشت سر هم‌اند)، در حالت \code{BP_ACC} به اندازهٔ $N_l$ جلو می‌رود (پیمایش یک ستون ماتریس وزن) و هنگام تغییر لایه از جدول ثابت \code{WB} بارگذاری می‌شود. شمارنده‌های \code{l_cnt}، \code{k_cnt} و \code{j_cnt} به ترتیب لایه، نورون خروجی و ورودی را مشخص می‌کنند؛ مقدار \code{j_cnt = N[l]} به بایاس اشاره دارد. برنامهٔ~\ref{lst:upd} تابع به‌روزرسانی و حالت \code{UPD} را نشان می‌دهد.
+
+\begin{codelisting}
+\begin{latin}
+\begin{lstlisting}
+-- new_w = w - round(prod * 2^-LR_SHIFT), saturated
+function sgd_step (w : master_t; p : signed) return master_t is
+  variable s : signed(PROD_W downto 0);
+begin
+  s := resize(w, PROD_W + 1) - resize(round_shift(p, LR_SHIFT), PROD_W + 1);
+  return saturate(s, MASTER_WIDTH);
+end function;
+...
+when UPD =>
+  if j_cnt = SZ(l_cnt) then                       -- bias of neuron k
+    bm(BB(l_cnt) + k_cnt) <= sgd_step(bm(BB(l_cnt) + k_cnt), prod);
+    ...                                           -- next neuron / layer / FINISH
+  else                                            -- weight W[l][k][j]
+    wm(w_addr) <= sgd_step(wm(w_addr), prod);
+    w_addr     <= w_addr + 1;
+    j_cnt      <= j_cnt + 1;
+  end if;
+\end{lstlisting}
+\end{latin}
+\caption{تابع \code{sgd_step} و حالت \code{UPD} در \code{nn_trainer} (بخش‌هایی از کد حذف شده‌اند).}
+\label{lst:upd}
+\end{codelisting}
+
+\paragraph{تأخیر.}
+تعداد کلاک‌های یک گام کامل از کلاک شروع تا \code{done} برابر است با
+\begin{equation}\label{eq:latency}
+  T_{\text{train}} =
+  \underbrace{\sum_{l=0}^{L-1}(N_l+2)}_{\text{\rl{رو به جلو}}}
+  + \underbrace{N_L}_{\text{\rl{خطای خروجی}}}
+  + \underbrace{\sum_{l=1}^{L-1} N_l\,(N_{l+1}+1)}_{\text{\rl{انتشار رو به عقب}}}
+  + \underbrace{\sum_{l=0}^{L-1} N_{l+1}\,(N_l+1)}_{\text{\rl{به‌روزرسانی}}}
+  + 1 ,
+\end{equation}
+و برای استنتاج تنها $T_{\text{inf}} = \sum_{l}(N_l+2) + 1$ است. برای نمونه در شبکهٔ $2\text{-}4\text{-}1$ داریم $T_{\text{train}} = 10+1+8+17+1 = 37$ و $T_{\text{inf}}=11$ کلاک. مقادیر اندازه‌گیری‌شده برای همهٔ توپولوژی‌ها در جدول~\ref{tab:results} آمده و با این رابطه منطبق است.
+
+% ----------------------------------------------------------------------------
+\subsection{ماژول \texorpdfstring{\lr{\texttt{nn\_autotrain}}}{nn\_autotrain}: آموزش خودکار روی تراشه}\label{sec:autotrain}
+این ماژول یک حافظهٔ فقط‌خواندنی نمونه‌ها، یک ترتیب‌دهندهٔ دوره‌ها و یک نمونه از \code{nn_trainer} را در بر دارد. پس از یک پالس \code{go}، شبکه بدون هیچ ورودی دیگری آموزش می‌بیند تا همگرا شود یا به حداکثر دوره برسد. پارامترهای عمومی آن علاوه بر پارامترهای \code{nn_trainer} عبارت‌اند از \code{N_SAMPLES}، \code{X_ROM} و \code{T_ROM} (محتوای حافظه) و \code{MAX_EPOCHS}، \code{GOAL} و \code{ERR_TOL} (شرط توقف). پورت‌های آن در جدول~\ref{tab:autotrain} آمده است.
+
+\begin{table}[H]
+\centering
+\caption{پورت‌های ماژول \code{nn_autotrain}.}
+\label{tab:autotrain}
+\small
+\begin{tabularx}{\linewidth}{c c X}
+\toprule
+\textbf{پورت} & \textbf{جهت} & \textbf{توضیح} \\
+\midrule
+\code{go} & \en{in} & پالس شروع یک اجرای آموزش از وزن‌های فعلی (\code{rst} وزن‌های اولیه را بازمی‌گرداند) \\
+\code{training} & \en{out} & در طول آموزش \code{'1'} است \\
+\code{finished}, \code{converged} & \en{out} & پایان آموزش و برآورده شدن معیار همگرایی \\
+\code{epoch} & \en{out} & تعداد دوره‌های کامل‌شده \\
+\code{n_correct}, \code{max_err} & \en{out} & امتیاز آخرین گذر ارزیابی \\
+\code{q_start}, \code{q_x} & \en{in} & درخواست استنتاج با شبکهٔ آموزش‌دیده (در زمان بیکاری) \\
+\code{q_y}, \code{q_done} & \en{out} & پاسخ استنتاج \\
+\code{w_out}, \code{b_out} & \en{out} & وزن‌ها و بایاس‌های فعلی \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{ترتیب‌دهنده.}
+ماشین حالت ترتیب‌دهنده پنج حالت دارد (شکل~\ref{fig:auto-fsm}). در \code{S_ISSUE} نمونهٔ \code{s_cnt} از حافظه به \code{nn_trainer} داده می‌شود؛ در گذر آموزش با \code{train='1'} و در گذر ارزیابی با \code{train='0'}. در \code{S_WAIT} منتظر \code{done} می‌ماند، در گذر ارزیابی نمونه را با توابع \code{is_correct} و \code{max_abs_err} امتیاز می‌دهد و ثبات‌های پایهٔ \code{x_base} و \code{t_base} را به اندازهٔ تعداد ورودی‌ها و خروجی‌ها جلو می‌برد (باز هم بدون ضرب). در پایان هر دوره، حالت \code{S_CHECK} تصمیم می‌گیرد که آموزش همگرا شده، دوره‌ها تمام شده یا باید دورهٔ بعد آغاز شود. پس از پایان آموزش، درگاه \code{q_*} امکان استفاده از شبکهٔ آموزش‌دیده را فراهم می‌کند (حالت \code{S_QUERY}).
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[st/.style={draw=accent,thick,fill=accentlight,rounded corners=6pt,minimum width=20mm,minimum height=8mm,font=\small\ttfamily},
+                    tl/.style={font=\scriptsize,align=center},>={Stealth[length=2.4mm]}]
+  \node[st] (idle) at (0,0) {S\_IDLE};
+  \node[st] (iss) at (4.6,0) {S\_ISSUE};
+  \node[st] (wait) at (9.2,0) {S\_WAIT};
+  \node[st] (chk) at (4.6,-2.6) {S\_CHECK};
+  \node[st] (q) at (0,-2.6) {S\_QUERY};
+  \draw[->,thick] (idle) -- node[tl,above] {go=1} node[tl,below] {epoch:=0} (iss);
+  \draw[->,thick] (iss) -- node[tl,above] {tr\_start=1} (wait);
+  \draw[->,thick] (wait.north) to[bend right=28] node[tl,above] {done, next sample\\ (or train $\rightarrow$ eval pass)} (iss.north);
+  \draw[->,thick] (wait.south) |- node[tl,pos=0.75,below] {done, last sample of eval pass} (chk.east);
+  \draw[->,thick] (chk) -- node[tl,right] {next epoch} (iss);
+  \draw[->,thick] (chk.north west) -- node[tl,sloped,above] {converged or MAX\_EPOCHS} node[tl,sloped,below] {finished=1} (idle.south east);
+  \draw[->,thick] (idle.south) -- node[tl,left] {q\_start=1} (q.north);
+  \draw[->,thick] (q.west) to[bend left=45] node[tl,left] {done} (idle.west);
+\end{tikzpicture}
+\end{latin}
+\caption{نمودار حالت ترتیب‌دهندهٔ \code{nn_autotrain}. هر دوره شامل یک گذر آموزش و یک گذر ارزیابی روی همهٔ نمونه‌هاست.}
+\label{fig:auto-fsm}
+\end{figure}
+
+هر نمونه علاوه بر تأخیر \code{nn_trainer} دو کلاک (یکی در \code{S_ISSUE} و یکی برای دیدن \code{done}) و هر دوره یک کلاک برای \code{S_CHECK} هزینه دارد. بنابراین تعداد کلاک‌های کل آموزش برای $E$ دوره و $S$ نمونه برابر است با
+\begin{equation}\label{eq:autoclocks}
+  C = E\,\bigl[\,S\,(T_{\text{train}}+2) + S\,(T_{\text{inf}}+2) + 1\,\bigr] + 1 ,
+\end{equation}
+که برای \en{XOR} برابر $22\times(4\times39 + 4\times13 + 1)+1 = 4599$ کلاک است و دقیقاً با مقدار اندازه‌گیری‌شده در شبیه‌سازی یکی است.
+
+% ----------------------------------------------------------------------------
+\subsection{ماژول \texorpdfstring{\lr{\texttt{nn\_train\_top}}}{nn\_train\_top}}\label{sec:traintop}
+این ماژول بالاترین سطح برای سنتز آموزش روی تراشه است. تنها پارامتر عمومی آن \code{DATASET} است و همهٔ پارامترهای \code{nn_autotrain} را از \code{datasets_pkg} می‌گیرد. پورت‌های آن \code{go}، \code{training}، \code{finished}، \code{converged}، یک شمارندهٔ ۱۶ بیتی \code{epoch} و درگاه پرس‌وجو (\code{q_start}، \code{q_x}، \code{q_y} و \code{q_done}) است؛ گذرگاه‌های بازخوانی وزن‌ها داخلی می‌مانند، زیرا یک بُرد واقعی پین کافی برای آن‌ها ندارد.

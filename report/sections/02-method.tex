@@ -1,0 +1,234 @@
+% ============================================================================
+\section{روش و الگوریتم}\label{sec:method}
+% ============================================================================
+در این بخش ابتدا مدل ریاضی شبکهٔ عصبی و الگوریتم یادگیری آن معرفی می‌شود، سپس قالب‌های عددی ممیز ثابت و شیوهٔ گرد کردن و اشباع شرح داده می‌شود و در پایان نشان داده می‌شود که این الگوریتم چگونه به یک توالی عملیات سخت‌افزاری نگاشت شده است.
+
+% ----------------------------------------------------------------------------
+\subsection{مدل شبکه و نمادگذاری}\label{sec:model}
+شبکهٔ مورد استفاده یک پرسپترون چندلایهٔ تمام‌متصل است. توپولوژی شبکه با بردار اندازه‌ها $(N_0, N_1, \dots, N_L)$ توصیف می‌شود که در آن $N_0$ تعداد ورودی‌ها، $N_L$ تعداد خروجی‌ها و $L$ تعداد لایه‌های دارای وزن است. در این گزارش مقادیر هر \emph{سطح} با $a^{[l]}$ نشان داده می‌شوند؛ سطح صفر همان ورودی است ($a^{[0]}=x$) و سطح آخر خروجی شبکه ($a^{[L]}=y$). لایهٔ $l$ سطح $l$ را به سطح $l+1$ نگاشت می‌کند و وزن $W^{[l]}_{kj}$ ورودی $j$ را به نورون $k$ وصل می‌کند. شکل~\ref{fig:mlp} این نمادگذاری را برای شبکهٔ $2\text{-}4\text{-}1$ مسئلهٔ \en{XOR} نشان می‌دهد.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[
+    neuron/.style={circle,draw=accent,thick,fill=accentlight,minimum size=9mm,inner sep=0pt,font=\small},
+    inp/.style={circle,draw=gray!70,thick,fill=gray!10,minimum size=9mm,inner sep=0pt,font=\small},
+    conn/.style={-{Stealth[length=1.8mm]},draw=black!45,semithick}]
+  \node[inp] (x0) at (0,1.1) {$x_0$};
+  \node[inp] (x1) at (0,-1.1) {$x_1$};
+  \foreach \i/\yy in {0/2.4,1/0.8,2/-0.8,3/-2.4} {
+    \node[neuron] (h\i) at (3.6,\yy) {$h_{\i}$};
+  }
+  \node[neuron] (y) at (7.2,0) {$y$};
+  \foreach \i in {0,1} \foreach \j in {0,1,2,3} \draw[conn] (x\i) -- (h\j);
+  \foreach \j in {0,1,2,3} \draw[conn] (h\j) -- (y);
+  \draw[conn] (y) -- ++(1.3,0) node[right,font=\small] {output};
+  \node[font=\scriptsize,align=center,above=2mm of h0] {layer 0: $W^{[0]}$ ($4\times2$), $b^{[0]}$\\ ReLU};
+  \node[font=\scriptsize,align=center,above=6mm of y] {layer 1: $W^{[1]}$ ($1\times4$), $b^{[1]}$\\ sigmoid};
+  \node[font=\scriptsize,below=4mm of x1] {level 0: $a^{[0]}=x$};
+  \node[font=\scriptsize,below=2mm of h3] {level 1: $a^{[1]}$};
+  \node[font=\scriptsize,below=12mm of y] {level 2: $a^{[2]}=y$};
+\end{tikzpicture}
+\end{latin}
+\caption{شبکهٔ $2\text{-}4\text{-}1$ مسئلهٔ \en{XOR} و نمادگذاری سطح‌ها و لایه‌ها. لایه‌های پنهان تابع فعال‌سازی \en{ReLU} و لایهٔ خروجی تابع سیگموید دارد.}
+\label{fig:mlp}
+\end{figure}
+
+همهٔ پارامترهای شبکه در دو آرایهٔ تخت ذخیره می‌شوند: آرایهٔ وزن‌ها به ترتیب لایه‌ها و در هر لایه به صورت $W(k\cdot N_l + j)$، و آرایهٔ بایاس‌ها با یک عنصر برای هر نورون. تعداد کل وزن‌ها و بایاس‌ها برابر است با
+\begin{equation}\label{eq:nparams}
+  N_W = \sum_{l=0}^{L-1} N_l\,N_{l+1}, \qquad N_B = \sum_{l=1}^{L} N_l .
+\end{equation}
+
+% ----------------------------------------------------------------------------
+\subsection{گذر رو به جلو}
+خروجی نورون $k$ از لایهٔ $l$ با جمع وزن‌دار ورودی‌ها، افزودن بایاس و عبور از تابع فعال‌سازی $f$ به دست می‌آید:
+\begin{equation}\label{eq:forward}
+  z^{[l]}_k = \sum_{j=0}^{N_l-1} W^{[l]}_{kj}\, a^{[l]}_j + b^{[l]}_k ,
+  \qquad
+  a^{[l+1]}_k = f\!\left(z^{[l]}_k\right).
+\end{equation}
+در لایه‌های پنهان از تابع یکسوساز خطی \en{ReLU}، یعنی $f(z)=\max(0,z)$، استفاده می‌شود که پیاده‌سازی سخت‌افزاری بسیار ساده‌ای دارد \cite{nair2010}. لایهٔ خروجی تابع سیگموید $\sigma(z)=1/(1+e^{-z})$ را به کار می‌گیرد تا خروجی در بازهٔ $[0,1]$ قرار گیرد. در سخت‌افزار، جمع رابطهٔ~\eqref{eq:forward} به‌صورت ترتیبی و با یک واحد ضرب‌وجمع\enfoot{Multiply-Accumulate (MAC)} انجام می‌شود: در هر کلاک یک ورودی در وزن متناظرش ضرب و به انباره افزوده می‌شود.
+
+% ----------------------------------------------------------------------------
+\subsection{تابع هزینه و خطای لایهٔ خروجی}\label{sec:loss}
+برای آموزش، \emph{خطای} هر نورون به صورت مشتق هزینهٔ $E$ نسبت به ورودی خالص آن نورون تعریف می‌شود: $\delta^{[l]}_k = \partial E/\partial z^{[l]}_k$. برای خروجی سیگموید از هزینهٔ آنتروپی متقاطع\enfoot{Cross-entropy} استفاده می‌شود:
+\begin{equation}\label{eq:ce}
+  E = -\,t\ln y - (1-t)\ln(1-y), \qquad y=\sigma(z).
+\end{equation}
+با مشتق‌گیری، $\partial E/\partial y = (y-t)/\bigl(y(1-y)\bigr)$ و $\partial y/\partial z = y(1-y)$ است؛ بنابراین جملهٔ $y(1-y)$ حذف می‌شود و خطای لایهٔ خروجی به شکل بسیار ساده‌ای درمی‌آید \cite{bishop2006}:
+\begin{equation}\label{eq:outdelta}
+  \delta^{[L-1]}_k = y_k - t_k .
+\end{equation}
+این انتخاب در سخت‌افزار هشت‌بیتی اهمیت زیادی دارد. همان‌طور که در بخش~\ref{sec:lut} خواهیم دید، جدول جست‌وجوی سیگموید برای $|z|\ge 3.44$ دقیقاً صفر یا یک برمی‌گرداند و در نتیجه $y(1-y)$ دقیقاً صفر می‌شود. اگر از هزینهٔ مربع خطا استفاده می‌شد، خطای خروجی $(y-t)\,y(1-y)$ برای نورونی که با اطمینان کامل اشتباه پاسخ می‌دهد صفر می‌شد و آن نورون هرگز اصلاح نمی‌شد؛ اما با رابطهٔ~\eqref{eq:outdelta} گرادیان دقیقاً هنگامی بیشینه است که خروجی با اطمینان اشتباه باشد. در صورتی که لایهٔ خروجی \en{ReLU} باشد، طرح از هزینهٔ مربع خطا و رابطهٔ $\delta=(y-t)f'(z)$ استفاده می‌کند.
+
+% ----------------------------------------------------------------------------
+\subsection{انتشار رو به عقب و به‌روزرسانی وزن‌ها}\label{sec:bp}
+با به‌کارگیری قاعدهٔ زنجیره‌ای، گرادیان هزینه نسبت به هر وزن و بایاس و نیز خطای لایه‌های پایین‌تر به دست می‌آید \cite{rumelhart1986,goodfellow2016}:
+\begin{align}
+  \frac{\partial E}{\partial W^{[l]}_{kj}} &= \delta^{[l]}_k\, a^{[l]}_j ,
+  \qquad \frac{\partial E}{\partial b^{[l]}_k} = \delta^{[l]}_k , \label{eq:grad}\\[2pt]
+  \delta^{[l-1]}_j &= \Bigl(\sum_{k=0}^{N_{l+1}-1} W^{[l]}_{kj}\,\delta^{[l]}_k\Bigr)\, f'\!\left(z^{[l-1]}_j\right). \label{eq:hiddendelta}
+\end{align}
+رابطهٔ~\eqref{eq:grad} می‌گوید گرادیان هر وزن حاصل‌ضرب خطای نورون در مقدار ورودی آن وزن است و رابطهٔ~\eqref{eq:hiddendelta} خطا را یک لایه به پایین منتقل می‌کند: هر نورون پنهان خطای همهٔ نورون‌هایی را که تغذیه می‌کند با وزن اتصال جمع می‌زند و در شیب تابع فعال‌سازی خود ضرب می‌کند. برای اینکه مقدار پیش از فعال‌سازی $z$ لازم نباشد ذخیره شود، مشتق از روی خروجی $a=f(z)$ محاسبه می‌شود: برای \en{ReLU} مقدار $f'=1$ اگر $a>0$ و در غیر این صورت صفر، و برای سیگموید $f'=a(1-a)$.
+
+سپس هر پارامتر با یک گام نزول گرادیان تصادفی (اندازهٔ دستهٔ یک) به‌روزرسانی می‌شود:
+\begin{equation}\label{eq:sgd}
+  W^{[l]}_{kj} \leftarrow W^{[l]}_{kj} - \eta\,\delta^{[l]}_k\, a^{[l]}_j ,
+  \qquad
+  b^{[l]}_k \leftarrow b^{[l]}_k - \eta\,\delta^{[l]}_k ,
+  \qquad \eta = 2^{-\mathrm{LR\_SHIFT}} .
+\end{equation}
+نرخ یادگیری $\eta$ توانی از دو انتخاب شده است تا ضرب در آن به یک جابه‌جایی حسابی به راست تبدیل شود. نکتهٔ مهم ترتیب محاسبات است: رابطهٔ~\eqref{eq:hiddendelta} به وزن‌های \emph{پیش از} به‌روزرسانی نیاز دارد، بنابراین سخت‌افزار ابتدا همهٔ خطاها را از لایهٔ بالا به پایین محاسبه می‌کند و تنها پس از آن همهٔ وزن‌ها را تغییر می‌دهد.
+
+% ----------------------------------------------------------------------------
+\subsection{حساب ممیز ثابت}\label{sec:fixed}
+محاسبات ممیز شناور در \en{FPGA} پرهزینه است؛ از این رو همهٔ مقادیر در قالب ممیز ثابت مکمل دو نمایش داده می‌شوند. قالب $\mathrm{Q}m.n$ عددی با $m$ بیت صحیح (شامل بیت علامت) و $n$ بیت کسری است که مقدار حقیقی آن برابر عدد صحیح ذخیره‌شده تقسیم بر $2^n$ است \cite{gupta2015}. جدول~\ref{tab:formats} سه قالب به‌کاررفته و شکل~\ref{fig:formats} چیدمان بیت‌های آن‌ها را نشان می‌دهد.
+
+\begin{table}[H]
+\centering
+\caption{قالب‌های عددی ممیز ثابت در طرح.}
+\label{tab:formats}
+\small
+\begin{tabularx}{\linewidth}{X c c c c}
+\toprule
+\textbf{کاربرد} & \textbf{قالب} & \textbf{پهنا (بیت)} & \textbf{بازه} & \textbf{دقت (گام)} \\
+\midrule
+ورودی‌ها، فعال‌سازی‌ها و وزن‌های مسیر رو به جلو (\code{data_t}) & \en{Q4.4} & 8 & $[-8,\,7.94]$ & $1/16$ \\
+نسخهٔ اصلی وزن‌ها و بایاس‌ها (\code{master_t}) & \en{Q4.12} & 16 & $[-8,\,7.9998]$ & $1/4096$ \\
+خطاها و مشتق‌ها (\code{delta_t}) & \en{Q8.8} & 16 & $[-128,\,127.996]$ & $1/256$ \\
+انبارهٔ واحد \en{MAC} (\code{acc_t}) & \en{Q.8} & 24 & -- & $1/256$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[cell/.style={draw=black!60,minimum height=6mm,minimum width=4.2mm,inner sep=0pt,font=\tiny}]
+  % Q4.4
+  \node[font=\small,anchor=east] at (-0.3,0) {Q4.4 (8 bit)};
+  \fill[red!20] (0,-0.3) rectangle ++(0.42,0.6);
+  \fill[accentlight] (0.42,-0.3) rectangle ++(3*0.42,0.6);
+  \fill[green!15] (4*0.42,-0.3) rectangle ++(4*0.42,0.6);
+  \foreach \i in {0,...,7} \draw[black!60] (\i*0.42,-0.3) rectangle ++(0.42,0.6);
+  \node[font=\tiny] at (0.21,0) {s};
+  \draw[very thick,accent] (4*0.42,-0.45) -- ++(0,0.9);
+  % Q4.12
+  \node[font=\small,anchor=east] at (-0.3,-1.2) {Q4.12 (16 bit)};
+  \fill[red!20] (0,-1.5) rectangle ++(0.42,0.6);
+  \fill[accentlight] (0.42,-1.5) rectangle ++(3*0.42,0.6);
+  \fill[green!15] (4*0.42,-1.5) rectangle ++(12*0.42,0.6);
+  \foreach \i in {0,...,15} \draw[black!60] (\i*0.42,-1.5) rectangle ++(0.42,0.6);
+  \node[font=\tiny] at (0.21,-1.2) {s};
+  \draw[very thick,accent] (4*0.42,-1.65) -- ++(0,0.9);
+  % Q8.8
+  \node[font=\small,anchor=east] at (-0.3,-2.4) {Q8.8 (16 bit)};
+  \fill[red!20] (0,-2.7) rectangle ++(0.42,0.6);
+  \fill[accentlight] (0.42,-2.7) rectangle ++(7*0.42,0.6);
+  \fill[green!15] (8*0.42,-2.7) rectangle ++(8*0.42,0.6);
+  \foreach \i in {0,...,15} \draw[black!60] (\i*0.42,-2.7) rectangle ++(0.42,0.6);
+  \node[font=\tiny] at (0.21,-2.4) {s};
+  \draw[very thick,accent] (8*0.42,-2.85) -- ++(0,0.9);
+  % legend
+  \begin{scope}[shift={(7.4,-0.2)}]
+    \fill[red!20] (0,0) rectangle ++(0.4,0.3); \node[anchor=west,font=\scriptsize] at (0.5,0.15) {sign bit};
+    \fill[accentlight] (0,-0.5) rectangle ++(0.4,0.3); \node[anchor=west,font=\scriptsize] at (0.5,-0.35) {integer bits};
+    \fill[green!15] (0,-1.0) rectangle ++(0.4,0.3); \node[anchor=west,font=\scriptsize] at (0.5,-0.85) {fraction bits};
+    \draw[very thick,accent] (0.2,-1.55) -- ++(0,0.4); \node[anchor=west,font=\scriptsize] at (0.5,-1.35) {binary point};
+  \end{scope}
+\end{tikzpicture}
+\end{latin}
+\caption{چیدمان بیت‌ها در سه قالب ممیز ثابت طرح. خط عمودی جای ممیز دودویی را نشان می‌دهد.}
+\label{fig:formats}
+\end{figure}
+
+قالب‌ها چنان انتخاب شده‌اند که دو رابطهٔ زیر برقرار باشد؛ این دو رابطه در کد با دستور \code{assert} بررسی می‌شوند:
+\begin{equation}\label{eq:formatrel}
+  \mathrm{MASTER\_FRAC} = \mathrm{DELTA\_FRAC} + \mathrm{FRAC\_BITS} \;(12 = 8+4),
+  \qquad
+  \mathrm{DELTA\_FRAC} = 2\,\mathrm{FRAC\_BITS} \;(8 = 2\times4).
+\end{equation}
+رابطهٔ اول تضمین می‌کند که حاصل‌ضرب خطا ($\mathrm{Q}.8$) در فعال‌سازی ($\mathrm{Q}.4$) مستقیماً در قالب $\mathrm{Q}.12$ وزن‌های اصلی قرار گیرد و رابطهٔ دوم سبب می‌شود که حاصل $a(1-a)$ (دو عدد $\mathrm{Q}.4$) مستقیماً در قالب خطا باشد؛ بنابراین هیچ جابه‌جایی اضافه‌ای لازم نیست.
+
+\paragraph{گرد کردن و اشباع.}
+هر جا که تعداد بیت‌های کسری کاهش می‌یابد، از گرد کردن «نصف به بالا» استفاده می‌شود و هر جا پهنای عدد کم می‌شود، نتیجه اشباع می‌شود تا سرریز به تغییر علامت نینجامد:
+\begin{equation}\label{eq:round}
+  \mathrm{round\_shift}(v,n) = \left\lfloor \frac{v + 2^{\,n-1}}{2^{\,n}} \right\rfloor ,
+  \qquad
+  \mathrm{sat}_w(v) = \min\!\bigl(\max(v,\,-2^{w-1}),\; 2^{w-1}-1\bigr).
+\end{equation}
+
+\paragraph{نسخهٔ اصلی وزن‌ها.}
+اگر وزن‌ها فقط در قالب \en{Q4.4} نگهداری می‌شدند، هر به‌روزرسانی کوچک‌تر از $1/32$ پس از گرد شدن از بین می‌رفت و یادگیری متوقف می‌شد. به همین دلیل هر وزن یک نسخهٔ اصلی پردقت در قالب \en{Q4.12} دارد؛ گام‌های \en{SGD} روی این نسخه اعمال می‌شوند و مسیر رو به جلو همان وزن را گردشده به \en{Q4.4} می‌بیند. این ایده همان راهکاری است که در آموزش با دقت آمیخته روی پردازنده‌های گرافیکی به کار می‌رود \cite{micikevicius2018}.
+
+% ----------------------------------------------------------------------------
+\subsection{توابع فعال‌سازی در سخت‌افزار}\label{sec:lut}
+تابع \en{ReLU} تنها با بررسی بیت علامت پیاده می‌شود. تابع سیگموید با یک جدول جست‌وجوی ۲۵۶ خانه‌ای\enfoot{Look-Up Table (LUT)} پیاده شده است که نشانی آن الگوی بیتی ورودی \en{Q4.4} و محتوای هر خانه برابر $\mathrm{round}\bigl(16/(1+e^{-x/16})\bigr)$ است. شکل~\ref{fig:sigmoid} خروجی این جدول را با تابع دقیق مقایسه می‌کند. خروجی جدول تنها ۱۷ مقدار $0/16$ تا $16/16$ دارد و برای $x\le-3.44$ و $x\ge3.44$ به ترتیب دقیقاً صفر و یک است.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}
+\begin{axis}[width=0.86\linewidth,height=6.2cm,
+    xmin=-8,xmax=8,ymin=-0.05,ymax=1.05,
+    xlabel={\rl{ورودی} $x$ (Q4.4)},ylabel={\rl{خروجی}},
+    xtick={-8,-6,-4,-2,0,2,4,6,8},ytick={0,0.25,0.5,0.75,1},
+    legend pos=north west]
+  \addplot[const plot,very thick,color=accent] table[x=x,y=lut,col sep=comma]{data/sigmoid_lut.csv};
+  \addlegendentry{\rl{جدول جست‌وجوی سخت‌افزار}}
+  \addplot[thick,dashed,color=red!70!black] table[x=x,y=exact,col sep=comma]{data/sigmoid_lut.csv};
+  \addlegendentry{\rl{سیگموید دقیق} $1/(1+e^{-x})$}
+  \draw[gray,densely dotted] (axis cs:-3.4375,-0.05) -- (axis cs:-3.4375,1.05);
+  \draw[gray,densely dotted] (axis cs:3.4375,-0.05) -- (axis cs:3.4375,1.05);
+\end{axis}
+\end{tikzpicture}
+\end{latin}
+\caption{خروجی جدول جست‌وجوی سیگموید سخت‌افزار (۲۵۶ خانه، داده‌ها مستقیماً از فایل \code{activation_sigmoid.vhd} استخراج شده‌اند) در مقایسه با سیگموید دقیق. خطوط نقطه‌چین مرز اشباع $|x|=3.44$ را نشان می‌دهند.}
+\label{fig:sigmoid}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{نگاشت الگوریتم به سخت‌افزار}\label{sec:mapping}
+روابط~\eqref{eq:outdelta} تا~\eqref{eq:sgd} همگی از یک ضرب و یک جمع تشکیل شده‌اند. بنابراین به‌جای قرار دادن یک ضرب‌کننده برای هر عملیات، همهٔ آن‌ها به‌صورت زمانی روی \emph{یک} ضرب‌کنندهٔ مشترک $16\times16$ بیتی تقسیم می‌شوند و یک ماشین حالت در هر کلاک عملوندهای آن را انتخاب می‌کند. جدول~\ref{tab:steps} گام‌های یک نمونهٔ آموزشی را همراه با قالب عددی هر گام نشان می‌دهد.
+
+\begin{table}[H]
+\centering
+\caption{گام‌های سخت‌افزاری یک گام آموزش و قالب‌های عددی هر گام.}
+\label{tab:steps}
+\small
+\begin{tabularx}{\linewidth}{c c >{\centering\arraybackslash}X c}
+\toprule
+\textbf{حالت} & \textbf{عملیات} & \textbf{قالب ورودی $\leftarrow$ خروجی} & \textbf{گرد کردن} \\
+\midrule
+\code{FWD} & گذر رو به جلو در لایه‌ها & \en{Q4.4} & در \code{output_stage} \\
+\code{OUT_DELTA} & $(y-t)\cdot f'$ & $\mathrm{Q}.4\times\mathrm{Q}.8=\mathrm{Q}.12 \rightarrow$ \en{Q8.8} & جابه‌جایی ۴ بیت \\
+\code{BP_ACC} & $\mathit{bacc} \mathrel{+}= W\cdot\delta$ & $\mathrm{Q}.12\times\mathrm{Q}.8=\mathrm{Q}.20$ (انبارهٔ ۴۰ بیتی) & بدون گرد کردن \\
+\code{BP_MUL} & $\delta = \mathrm{round}(\mathit{bacc})\cdot f'(a)$ & $\mathrm{Q}.20\rightarrow\mathrm{Q}.8$، سپس $\mathrm{Q}.16\rightarrow$ \en{Q8.8} & ۱۲ و سپس ۸ بیت \\
+\code{UPD} (وزن) & $W \leftarrow W - \eta\,\delta\, a$ & $\mathrm{Q}.8\times\mathrm{Q}.4=\mathrm{Q}.12$ (قالب وزن اصلی) & $\mathrm{LR\_SHIFT}$ بیت \\
+\code{UPD} (بایاس) & $b \leftarrow b - \eta\,\delta$ & $\mathrm{Q}.8\times 1.0=\mathrm{Q}.12$ & $\mathrm{LR\_SHIFT}$ بیت \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{روند آموزش و معیار همگرایی}\label{sec:procedure}
+هر دوره از آموزش، هم در تست‌بنچ و هم در ترتیب‌دهندهٔ سخت‌افزاری، شامل سه مرحله است:
+\begin{enumerate}
+  \item \textbf{گذر آموزش:} همهٔ نمونه‌ها به ترتیب ذخیره‌شده با \code{train = '1'} به شبکه داده می‌شوند؛ هر نمونه یک گام کامل رو به جلو، انتشار رو به عقب و به‌روزرسانی است.
+  \item \textbf{گذر ارزیابی:} همهٔ نمونه‌ها دوباره و این بار فقط برای استنتاج (\code{train = '0'}) اعمال می‌شوند و هیچ وزنی تغییر نمی‌کند.
+  \item \textbf{امتیازدهی و توقف:} یک نمونه درست است اگر برای شبکه‌های تک‌خروجی $(y\ge0.5)=(t\ge0.5)$ و برای شبکه‌های چندخروجی $\arg\max y=\arg\max t$ باشد. آموزش زمانی همگرا می‌شود که همهٔ نمونه‌ها درست باشند \emph{و} بیشینهٔ $|y-t|$ روی همهٔ خروجی‌ها از آستانهٔ مجاز (۰٫۲۵ برای \en{XOR} و ۰٫۵ برای سایر مسائل) کمتر یا مساوی باشد.
+\end{enumerate}
+این معیار تنها یک بار در بستهٔ \code{datasets_pkg} نوشته شده و هم تست‌بنچ و هم سخت‌افزار از همان تابع استفاده می‌کنند؛ بنابراین هر دو باید دقیقاً در یک دوره متوقف شوند.
+
+% ----------------------------------------------------------------------------
+\subsection{مثال عددی: یک گام آموزش}\label{sec:example}
+برای روشن شدن روند، نخستین گام آموزش مسئلهٔ \en{XOR} با وزن‌های اولیهٔ طرح، نمونهٔ $x=(0,0)$، هدف $t=0$ و نرخ یادگیری $\eta=1/2$ را دنبال می‌کنیم. همهٔ اعداد به‌صورت عدد صحیح ذخیره‌شده (و مقدار حقیقی در پرانتز) آمده‌اند و همین مقادیر در شکل موج‌های بخش~\ref{sec:wave-trainer} قابل مشاهده‌اند.
+
+\begin{enumerate}
+  \item \textbf{وزن‌های مسیر رو به جلو.} وزن‌های اصلی \en{Q4.12} گردشده به \en{Q4.4} عبارت‌اند از $b^{[0]}=(2,1,1,-2)$، $W^{[1]}=(7,-6,6,-5)$ و $b^{[1]}=0$.
+  \item \textbf{لایهٔ پنهان.} چون هر دو ورودی صفرند، $z^{[0]}=b^{[0]}$ و خروجی \en{ReLU} برابر $h=(2,1,1,0)$، یعنی $(0.125, 0.0625, 0.0625, 0)$ است.
+  \item \textbf{لایهٔ خروجی.} انباره $2\cdot7 + 1\cdot(-6) + 1\cdot6 + 0 = 14$ است که پس از گرد کردن $z=1$ ($0.0625$) و $y=\mathrm{LUT}[1]=8$ ($0.5$) می‌دهد؛ پاسخ نادرست است، زیرا هدف صفر است.
+  \item \textbf{خطای خروجی.} $\delta^{[1]} = \mathrm{round}\bigl((8-0)\cdot256/16\bigr) = 128$ ($0.5 = y-t$).
+  \item \textbf{خطاهای پنهان.} برای نورون صفر، $\mathit{bacc}=1843\times128=235904$ است که پس از گرد کردن به $\mathrm{Q}.8$ برابر $58$ می‌شود و چون $h_0>0$ است، $\delta^{[0]}_0=58$. به همین ترتیب $\delta^{[0]}=(58,-51,45,0)$؛ نورون سوم فعال نیست ($h_3=0$، نورون چهارم) و خطای آن صفر است.
+  \item \textbf{به‌روزرسانی.} برای وزن‌های لایهٔ خروجی $W^{[1]}_j \leftarrow W^{[1]}_j - \mathrm{round}(128\,h_j/2)$، پس $1843\rightarrow1715$ و $-1638\rightarrow-1702$؛ بایاس خروجی $0\rightarrow-1024$ و بایاس نورون پنهان صفر $410\rightarrow-54$ می‌شود. وزن‌های لایهٔ اول تغییر نمی‌کنند، زیرا ورودی متناظرشان صفر است.
+  \item \textbf{نتیجه.} پس از این گام، همین ورودی خروجی $y=7$ ($0.4375$) می‌دهد که از $0.5$ به هدف صفر نزدیک‌تر است.
+\end{enumerate}

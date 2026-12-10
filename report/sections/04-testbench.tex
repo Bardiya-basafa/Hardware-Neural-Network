@@ -1,0 +1,192 @@
+% ============================================================================
+\section{تست‌بنچ و سناریوهای آزمون}\label{sec:tb}
+% ============================================================================
+یک شبکهٔ عصبی ممکن است با وجود خطا در پیاده‌سازی، باز هم تا حدی «یاد بگیرد»؛ بنابراین مشاهدهٔ کاهش خطا به‌تنهایی دلیل درستی طرح نیست. به همین دلیل در این پروژه همهٔ سطوح طرح به‌صورت \emph{بیت‌به‌بیت} با یک مدل نرم‌افزاری مستقل مقایسه می‌شوند. در این بخش راهبرد راستی‌آزمایی، مدل مرجع، تست‌بنچ‌ها و سناریوهای آزمون معرفی می‌شوند.
+
+% ----------------------------------------------------------------------------
+\subsection{راهبرد راستی‌آزمایی}\label{sec:strategy}
+راستی‌آزمایی در چهار سطح انجام می‌شود (شکل~\ref{fig:verif}):
+\begin{itemize}
+  \item \textbf{سطح واحد:} توابع فعال‌سازی، نورون و لایه در برابر توابع مرجع \code{ref_relu}، \code{ref_sigmoid} و \code{ref_neuron}؛
+  \item \textbf{سطح شبکه:} شبکهٔ استنتاج \code{nn_top} در برابر جدول درستی \en{XOR}؛
+  \item \textbf{سطح آموزش:} \code{nn_trainer} پس از \emph{هر} گام \en{SGD} در برابر \code{ref_train_step}، برای همهٔ وزن‌ها و بایاس‌ها؛
+  \item \textbf{سطح سیستم:} \code{nn_autotrain} برای کل یک اجرای آموزش در برابر اجرای نرم‌افزاری همان حلقه (دورهٔ توقف، امتیاز، وزن‌ها و پاسخ‌ها).
+\end{itemize}
+همهٔ تست‌بنچ‌ها \emph{خودبررسی}\enfoot{Self-checking} هستند: نتیجه را با پیام \code{PASS} یا \code{FAIL} (با شدت \code{failure}) اعلام می‌کنند و با \code{std.env.finish} خودشان شبیه‌سازی را پایان می‌دهند؛ بنابراین نیازی به تعیین زمان اجرا نیست.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}[node distance=8mm and 12mm]
+  \node[blkg,minimum width=30mm,minimum height=12mm] (stim) {stimulus\\[-1pt]\scriptsize \texttt{datasets\_pkg} samples,\\[-2pt]\scriptsize random vectors};
+  \node[blk,above right=0mm and 14mm of stim,minimum width=36mm,minimum height=11mm] (dut) {DUT (RTL)\\[-1pt]\scriptsize \texttt{nn\_trainer} / \texttt{nn\_autotrain}};
+  \node[blkw,below right=0mm and 14mm of stim,minimum width=36mm,minimum height=11mm] (ref) {reference model\\[-1pt]\scriptsize \texttt{tb\_ref\_pkg} (integer arithmetic)};
+  \node[blk,right=34mm of stim,yshift=0mm,minimum width=22mm,minimum height=12mm] (cmp) {compare\\[-1pt]\scriptsize every weight,\\[-2pt]\scriptsize every step};
+  \node[right=8mm of cmp,align=center,font=\small] (res) {\textbf{PASS} /\\ \textbf{FAIL}};
+  \draw[arr] (stim.north) |- (dut.west);
+  \draw[arr] (stim.south) |- (ref.west);
+  \draw[arr] (dut.east) -| node[lbl,pos=0.25,above] {\texttt{w\_out}, \texttt{b\_out}, \texttt{y}} (cmp.north);
+  \draw[arr] (ref.east) -| node[lbl,pos=0.25,below] {\texttt{rw}, \texttt{rb}, \texttt{y}} (cmp.south);
+  \draw[arr] (cmp) -- (res);
+\end{tikzpicture}
+\end{latin}
+\caption{ساختار کلی راستی‌آزمایی: محرک‌های یکسان به طرح سخت‌افزاری و مدل مرجع داده می‌شوند و خروجی‌ها و همهٔ پارامترها پس از هر گام مقایسه می‌شوند.}
+\label{fig:verif}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{مدل مرجع \texorpdfstring{\lr{\texttt{tb\_ref\_pkg}}}{tb\_ref\_pkg}}\label{sec:refmodel}
+مدل مرجع یک بستهٔ \en{VHDL} است که فقط در شبیه‌سازی به کار می‌رود و همهٔ محاسبات را با نوع \code{integer} انجام می‌دهد. نکتهٔ مهم این است که این مدل از توابع گرد کردن و اشباع \code{nn_pkg} استفاده نمی‌کند و آن‌ها را مستقلاً پیاده کرده است؛ بنابراین خطای احتمالی در این توابع نمی‌تواند با حضور هم‌زمان در طرح و مدل پنهان بماند. زیربرنامه‌های اصلی آن در جدول~\ref{tab:refpkg} آمده است. جمع رو به عقب در این مدل با نوع \code{real} انجام می‌شود؛ زیرا حاصل‌ضرب $W\cdot\delta$ ممکن است از بازهٔ \code{integer} سی‌ودو بیتی فراتر رود، در حالی که اعداد ممیز شناور دودقتی، اعداد صحیح تا $2^{53}$ را دقیقاً نمایش می‌دهند.
+
+\begin{table}[H]
+\centering
+\caption{زیربرنامه‌های مدل مرجع \code{tb_ref_pkg}.}
+\label{tab:refpkg}
+\small
+\begin{tabularx}{\linewidth}{c X}
+\toprule
+\textbf{زیربرنامه} & \textbf{کاربرد} \\
+\midrule
+\code{ref_neuron} & یک نورون با حساب صحیح \\
+\code{ref_forward} & گذر رو به جلو برای شبکه‌ای با هر عمق؛ گرد کردن وزن‌های \en{Q4.12} به \en{Q4.4} را خودش انجام می‌دهد \\
+\code{ref_train_step} & گذر رو به جلو، انتشار رو به عقب و \en{SGD}؛ وزن‌ها و بایاس‌ها را درجا به‌روزرسانی می‌کند \\
+\code{ref_predict} & خروجی شبکه برای یک ورودی \\
+\code{ref_sat}, \code{ref_rshift}, \code{ref_deriv} & اشباع، جابه‌جایی با گرد کردن نصف به بالا و مشتق تابع فعال‌سازی \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{تست‌بنچ‌ها و سناریوهای آزمون}\label{sec:scenarios}
+پروژه شش تست‌بنچ دارد که با ترکیب پنج مسئلهٔ آموزشی، چهارده اجرای آزمون را تشکیل می‌دهند. جدول~\ref{tab:tbs} سناریوی هر تست‌بنچ و معیار موفقیت آن را خلاصه می‌کند.
+
+\begin{table}[H]
+\centering
+\caption{تست‌بنچ‌ها، سناریوها و معیار موفقیت.}
+\label{tab:tbs}
+\small
+\begin{tabularx}{\linewidth}{c c X}
+\toprule
+\textbf{تست‌بنچ} & \textbf{پارامترها} & \textbf{سناریو و معیار موفقیت} \\
+\midrule
+\code{tb_activation} & -- & هر ۲۵۶ ورودی ممکن به \en{ReLU}، سیگموید و مشتق‌های آن‌ها داده و با مدل \code{real} مقایسه می‌شود (آزمون جامع). \\
+\code{tb_neuron} & \code{N=5}، \code{N_TESTS=200} & دو نورون \en{ReLU} و سیگموید با ۲۰۰ بردار تصادفی (شامل حالت‌های اشباع)؛ نتیجه باید با \code{ref_neuron} برابر باشد و \code{done} دقیقاً $N+2$ کلاک پس از \code{start} بیاید. \\
+\code{tb_layer} & $N_{in}=3$، ۴ نورون & ۱۰۰ بردار تصادفی روی یک لایهٔ \en{ReLU} و یک لایهٔ سیگموید؛ تأخیر $N_{in}+2$ بررسی می‌شود و \code{x_in} بلافاصله پس از \code{start} تغییر داده می‌شود تا ثابت شود لایه ورودی را ثبت کرده است. \\
+\code{tb_nn_top} & -- & چهار الگوی \en{XOR} از شبکهٔ وزن‌ثابت؛ خروجی باید دقیقاً صفر یا یک باشد. \\
+\code{tb_nn_trainer} & \code{DATASET}، \code{LR_SHIFT}، \code{MAX_EPOCHS}، \code{CHECK} & ابتدا تأخیر استنتاج و آموزش اندازه‌گیری می‌شود، سپس شبکه دوره‌به‌دوره آموزش می‌بیند. پس از \emph{هر} گام، همهٔ وزن‌ها و بایاس‌ها با \code{ref_train_step} مقایسه می‌شوند و شبکه باید پیش از \code{MAX_EPOCHS} همگرا شود. \\
+\code{tb_nn_autotrain} & \code{DATASET} & ابتدا کل آموزش در نرم‌افزار اجرا می‌شود؛ سپس به سخت‌افزار فقط \code{clk}، \code{rst} و یک پالس \code{go} داده می‌شود. سخت‌افزار باید در \emph{همان دوره}، با همان امتیاز و وزن‌های بیت‌به‌بیت یکسان متوقف شود و درگاه پرس‌وجوی آن همان پاسخ‌های مدل مرجع را بدهد. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{مسائل آموزشی}\label{sec:datasets}
+پنج مسئلهٔ آموزشی با دشواری‌های متفاوت در \code{datasets_pkg} تعریف شده است (جدول~\ref{tab:datasets}). در همهٔ آن‌ها لایه‌های پنهان \en{ReLU} و خروجی سیگموید است و هدف‌ها صفر یا یک (\en{Q4.4}: صفر یا ۱۶) هستند.
+
+\begin{table}[H]
+\centering
+\caption{مسائل آموزشی و توپولوژی شبکه‌ها.}
+\label{tab:datasets}
+\small
+\begin{tabularx}{\linewidth}{c c c c X}
+\toprule
+\textbf{نام} & \textbf{توپولوژی} & \textbf{پارامترها} & \textbf{نمونه‌ها} & \textbf{مسئله و ویژگی} \\
+\midrule
+\code{XOR} & $2\text{-}4\text{-}1$ & $12+5$ & 4 & مسئلهٔ کلاسیک جدایی‌ناپذیر خطی \\
+\code{PARITY3} & $3\text{-}8\text{-}8\text{-}1$ & $96+17$ & 8 & توازن سه‌بیتی؛ دو لایهٔ پنهان و انتشار خطا \emph{میان دو لایهٔ پنهان} \\
+\code{CIRCLE} & $2\text{-}8\text{-}8\text{-}1$ & $88+17$ & 64 & درون یا بیرون دایرهٔ $x^2+y^2<2$ روی شبکهٔ $8\times8$؛ مرز تصمیم منحنی \\
+\code{BLOBS3} & $2\text{-}6\text{-}3$ & $30+9$ & 24 & سه خوشهٔ نقاط مماس؛ طبقه‌بندی چندکلاسه با خروجی یک‌داغ \\
+\code{SEG7} & $7\text{-}12\text{-}10$ & $204+22$ & 10 & تشخیص رقم از الگوی نمایشگر هفت‌قطعه‌ای؛ ده کلاس و ۲۲۶ پارامتر \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+شکل~\ref{fig:datasets} نمونه‌های دو مسئلهٔ دوبعدی را نشان می‌دهد. در \code{CIRCLE} نقاط روی یک شبکهٔ $8\times8$ در بازهٔ $[-1.75,\,1.75]$ با گام $0.5$ قرار دارند که همگی در \en{Q4.4} دقیقاً قابل نمایش‌اند؛ ۲۴ نقطه درون دایره و ۴۰ نقطه بیرون آن است. در \code{BLOBS3} سه خوشهٔ هشت‌نقطه‌ای با مراکز $(-0.5,-0.31)$، $(0.5,-0.31)$ و $(0,0.5)$ تنها حدود یک واحد از هم فاصله دارند و به هم نزدیک‌اند.
+
+\begin{figure}[H]
+\centering
+\begin{latin}
+\begin{tikzpicture}
+\begin{axis}[name=circ,width=0.47\linewidth,height=0.47\linewidth,
+    xmin=-2.1,xmax=2.1,ymin=-2.1,ymax=2.1,axis equal image,
+    xlabel={$x_0$},ylabel={$x_1$},title={\texttt{CIRCLE}},
+    xtick={-1.75,-0.75,0.25,1.25},ytick={-1.75,-0.75,0.25,1.25},
+    scatter/classes={0={mark=o,draw=gray,mark size=2.2pt},1={mark=*,fill=accent,draw=accent,mark size=2.4pt}}]
+  \addplot[scatter,only marks,scatter src=explicit symbolic] table[x=x,y=y,meta=cls,col sep=comma]{data/ds_CIRCLE.csv};
+  \draw[red!70!black,thick,dashed] (axis cs:0,0) circle[radius=1.41421];
+\end{axis}
+\begin{axis}[at={(circ.east)},anchor=west,xshift=14mm,width=0.47\linewidth,height=0.47\linewidth,
+    xmin=-1.1,xmax=1.1,ymin=-1.1,ymax=1.1,axis equal image,
+    xlabel={$x_0$},ylabel={$x_1$},title={\texttt{BLOBS3}},
+    scatter/classes={0={mark=square*,fill=accent,draw=accent,mark size=2.2pt},
+                     1={mark=triangle*,fill=red!70!black,draw=red!70!black,mark size=2.8pt},
+                     2={mark=*,fill=green!50!black,draw=green!50!black,mark size=2.2pt}}]
+  \addplot[scatter,only marks,scatter src=explicit symbolic] table[x=x,y=y,meta=cls,col sep=comma]{data/ds_BLOBS3.csv};
+\end{axis}
+\end{tikzpicture}
+\end{latin}
+\caption{نمونه‌های دو مسئلهٔ دوبعدی. چپ: \code{CIRCLE} (دایره‌های توپر کلاس «درون» و خط‌چین مرز $x^2+y^2=2$)؛ راست: سه کلاس \code{BLOBS3}. داده‌ها از همان توابع \code{datasets_pkg} تولید شده‌اند.}
+\label{fig:datasets}
+\end{figure}
+
+ابرپارامترهای هر مسئله در جدول~\ref{tab:hyper} آمده است. این مقادیر با جست‌وجوی گسترده روی توپولوژی، نرخ یادگیری و بذر مولد اعداد تصادفی به کمک مدل نرم‌افزاری بیت‌دقیق (بخش~\ref{sec:pymodel}) انتخاب شده‌اند و برای همهٔ بذرهای آزموده‌شده همگرا می‌شوند؛ بنابراین انتخابی تصادفی و خوش‌شانس نیستند.
+
+\begin{table}[H]
+\centering
+\caption{ابرپارامترهای آموزش برای هر مسئله.}
+\label{tab:hyper}
+\small
+\begin{tabular}{c c c c c}
+\toprule
+\textbf{مسئله} & \textbf{نرخ یادگیری $\eta$} & \textbf{وزن‌های اولیه} & \textbf{حداکثر دوره} & \textbf{آستانهٔ $\max|y-t|$} \\
+\midrule
+\code{XOR} & $1/2$ & دستی و نامتقارن & 3000 & $0.25$ \\
+\code{PARITY3} & $1/8$ & \code{init_weights(·, 11)} & 500 & $0.5$ \\
+\code{CIRCLE} & $1/8$ & \code{init_weights(·, 7)} & 500 & $0.5$ \\
+\code{BLOBS3} & $1/4$ & \code{init_weights(·, 3)} & 500 & $0.5$ \\
+\code{SEG7} & $1/8$ & \code{init_weights(·, 7)} & 500 & $0.5$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{مدل نرم‌افزاری بیت‌دقیق}\label{sec:pymodel}
+فایل \code{tools/nn_model.py} ترجمهٔ پایتونی مدل مرجع و مسائل آموزشی است که همان اعداد صحیح را تولید می‌کند، اما یک اجرای کامل آموزش را به‌جای چند ثانیه در کسری از ثانیه انجام می‌دهد. از این ابزار برای جست‌وجوی ابرپارامترها استفاده شده است. در این گزارش نیز منحنی‌های یادگیری استخراج‌شده از \en{ModelSim} با این مدل مقایسه شده‌اند (بخش~\ref{sec:curves}).
+
+% ----------------------------------------------------------------------------
+\subsection{اجرای خودکار آزمون‌ها}\label{sec:regress}
+برای اجرای همهٔ آزمون‌ها در \en{ModelSim} اسکریپت \code{sim/regress.do} نوشته شده است. این اسکریپت همهٔ فایل‌ها را یک بار با \code{vcom -2008} کامپایل می‌کند، چهارده اجرا را بدون ثبت شکل موج انجام می‌دهد، پیام‌های هر اجرا را در یک فایل جداگانه ذخیره و از روی آن‌ها \code{PASS} یا \code{FAIL} را تشخیص می‌دهد و در پایان یک جدول خلاصه چاپ می‌کند. کد خروج اسکریپت برابر تعداد آزمون‌های ناموفق است و در صورت خطای کامپایل مقدار ۹۹ را برمی‌گرداند. فرمان‌های اجرا در برنامهٔ~\ref{lst:run} آمده است.
+
+\begin{codelisting}
+\begin{latin}
+\begin{lstlisting}[language=bash,numbers=none,keywordstyle=\color{black},stringstyle=\color{black}]
+vsim -c -do sim/regress.do                                 # all 14 runs (about 35 s)
+vsim -c -do "set QUICK 1; do sim/regress.do"               # unit tests + XOR only
+vsim -c -do "set DATASETS {XOR SEG7}; do sim/regress.do"   # chosen datasets only
+vsim -do "set TB tb_nn_trainer; set DS PARITY3; do sim/modelsim.do"   # GUI + waveforms
+\end{lstlisting}
+\end{latin}
+\caption{فرمان‌های اجرای آزمون‌ها در \en{ModelSim} از پوشهٔ اصلی پروژه.}
+\label{lst:run}
+\end{codelisting}
+
+% ----------------------------------------------------------------------------
+\subsection{آزمون جهش: آیا آزمون‌ها خطا را تشخیص می‌دهند؟}\label{sec:mutation}
+موفقیت همهٔ آزمون‌ها تنها زمانی ارزشمند است که آزمون‌ها بتوانند خطای واقعی را نیز آشکار کنند. برای سنجش این موضوع، دو خطای عمدی (جهش\enfoot{Mutation testing}) در نسخه‌ای جداگانه از کد ایجاد و آزمون \code{tb_nn_trainer} در \en{ModelSim} اجرا شد (جدول~\ref{tab:mutation}). در جهش اول مشتق \en{ReLU} همیشه یک در نظر گرفته شد و در جهش دوم تنها مشتق \emph{دومین} لایهٔ پنهان، که فقط در شبکه‌های با دست‌کم دو لایهٔ پنهان وجود دارد.
+
+\begin{table}[H]
+\centering
+\caption{نتیجهٔ آزمون جهش در \en{ModelSim}: نخستین گام ناسازگار با مدل مرجع و نتیجهٔ نهایی.}
+\label{tab:mutation}
+\small
+\begin{tabularx}{\linewidth}{X c c c}
+\toprule
+\textbf{جهش} & \code{XOR} & \code{PARITY3} & \code{CIRCLE} \\
+\midrule
+مشتق \en{ReLU} همیشه برابر یک & \en{FAIL}، دورهٔ ۱ نمونهٔ ۰ & \en{FAIL}، دورهٔ ۱ نمونهٔ ۰ & \en{FAIL}، دورهٔ ۱ نمونهٔ ۰ \\
+مشتق دومین لایهٔ پنهان برابر یک & \en{PASS} (مسیر وجود ندارد) & \en{FAIL}، دورهٔ ۱ نمونهٔ ۰ & \en{FAIL}، دورهٔ ۱ نمونهٔ ۰ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+هر دو جهش در \emph{نخستین گام آموزش} آشکار شدند. موفقیت آزمون \en{XOR} در جهش دوم نیز درست و مورد انتظار است، زیرا شبکهٔ $2\text{-}4\text{-}1$ تنها یک لایهٔ پنهان دارد و مسیر کد جهش‌یافته در آن اجرا نمی‌شود؛ این نتیجه نشان می‌دهد که مسائل دولایهٔ \code{PARITY3} و \code{CIRCLE} برای پوشش کامل کد ضروری‌اند.
