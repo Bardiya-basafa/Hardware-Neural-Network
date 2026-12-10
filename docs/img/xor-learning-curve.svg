@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" viewBox="0 0 720 340" font-family="system-ui, sans-serif" font-size="12">
+<rect width="720" height="340" fill="#fcfcfb"/>
+<text x="16" y="24" font-size="15" font-weight="600" fill="#0b0b0b">XOR: sum_abs_err falls as the network learns</text>
+<text x="16" y="42" fill="#52514e">Raw signal value (Q4.4, 16 = 1.0), once per epoch. Plotted from a GHDL run.</text>
+<line x1="62" x2="696" y1="292.0" y2="292.0" stroke="#e4e3df"/><text x="54" y="296.0" text-anchor="end" fill="#52514e">0</text>
+<line x1="62" x2="696" y1="233.0" y2="233.0" stroke="#e4e3df"/><text x="54" y="237.0" text-anchor="end" fill="#52514e">16</text>
+<line x1="62" x2="696" y1="174.0" y2="174.0" stroke="#e4e3df"/><text x="54" y="178.0" text-anchor="end" fill="#52514e">32</text>
+<line x1="62" x2="696" y1="115.0" y2="115.0" stroke="#e4e3df"/><text x="54" y="119.0" text-anchor="end" fill="#52514e">48</text>
+<line x1="62" x2="696" y1="56.0" y2="56.0" stroke="#e4e3df"/><text x="54" y="60.0" text-anchor="end" fill="#52514e">64</text>
+<text x="62.0" y="310" text-anchor="middle" fill="#52514e">1</text>
+<text x="182.8" y="310" text-anchor="middle" fill="#52514e">5</text>
+<text x="333.7" y="310" text-anchor="middle" fill="#52514e">10</text>
+<text x="484.7" y="310" text-anchor="middle" fill="#52514e">15</text>
+<text x="635.6" y="310" text-anchor="middle" fill="#52514e">20</text>
+<text x="696.0" y="310" text-anchor="middle" fill="#52514e">22</text>
+<text x="379.0" y="330" text-anchor="middle" fill="#52514e">epoch</text>
+<path d="M62.0,174.0 H92.2 V174.0 H122.4 V174.0 H152.6 V181.4 H182.8 V177.7 H213.0 V181.4 H243.1 V188.8 H273.3 V192.4 H303.5 V196.1 H333.7 V199.8 H363.9 V203.5 H394.1 V210.9 H424.3 V214.6 H454.5 V225.6 H484.7 V218.2 H514.9 V236.7 H545.0 V247.8 H575.2 V247.8 H605.4 V251.4 H635.6 V262.5 H665.8 V262.5 H696.0 V266.2" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="62.0" cy="174.0" r="4" fill="#2a78d6"/><text x="68.0" y="164.0" text-anchor="start" fill="#0b0b0b">32</text>
+<circle cx="696.0" cy="266.2" r="4" fill="#2a78d6"/><text x="696.0" y="256.2" text-anchor="end" fill="#0b0b0b">7</text>
+</svg>

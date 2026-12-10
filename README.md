@@ -37,7 +37,7 @@ make wave TB=tb_nn_trainer DS=PARITY3 && gtkwave build/tb_nn_trainer.ghw
 make synth DS=PARITY3     # GHDL synthesis check
 ```
 
-For ModelSim run `vsim -do sim/modelsim.do`; for Vivado run `vivado -mode gui -source sim/vivado.tcl -tclargs tb_nn_trainer CIRCLE`. Details are in [docs/05](docs/05-verification-and-simulation.md).
+For ModelSim run `vsim -do sim/modelsim.do`; for Vivado run `vivado -mode gui -source sim/vivado.tcl -tclargs tb_nn_trainer CIRCLE`. New to ModelSim? Follow the [step-by-step tutorial](docs/07-modelsim-tutorial.md). Details are in [docs/05](docs/05-verification-and-simulation.md).
 
 ## Where things start and end
 
@@ -90,4 +90,5 @@ See **[docs/README.md](docs/README.md)**:
 - fixed-point math and backprop derivation, with a worked example;
 - datasets and results;
 - verification and tool usage;
-- extending the design.
+- extending the design;
+- a ModelSim tutorial.

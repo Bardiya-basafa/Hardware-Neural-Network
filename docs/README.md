@@ -8,6 +8,7 @@
 | 4 | [Training: datasets, procedure and results](04-training-and-datasets.md) | The five datasets, how training is run and judged, measured results, and adding a dataset |
 | 5 | [Verification and simulation](05-verification-and-simulation.md) | How correctness is proven, the test benches, and running GHDL / ModelSim / Vivado |
 | 6 | [Extending the design](06-extending.md) | Other topologies, activations, formats, bigger networks, putting it on a board |
+| 7 | [Tutorial: running on ModelSim](07-modelsim-tutorial.md) | Step by step: compile, simulate, read the waveform, fix common problems |
 
 **Suggested reading order:**
 

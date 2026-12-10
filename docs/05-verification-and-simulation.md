@@ -90,6 +90,8 @@ tb_nn_autotrain(SEG7): PASS (same epoch, weights and answers as the reference mo
 
 ## 5.5 ModelSim / Questa
 
+For step-by-step instructions, see the [ModelSim tutorial](07-modelsim-tutorial.md).
+
 The script has not been run here (no ModelSim licence on this machine). It uses only standard commands.
 
 ```
