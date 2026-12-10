@@ -52,7 +52,7 @@ The back-sum is accumulated in `real`. Doubles are exact for integers below 2^53
 
 **Python cross-check.** `tools/nn_model.py` is a bit-exact Python port of the reference model, used for hyper-parameter sweeps. It reproduces the GHDL epoch counts exactly for every dataset (22, 20, 32, 46, 29): run `python3 tools/nn_model.py --all`.
 
-## 5.4 Running with GHDL (installed and tested here)
+## 5.4 Running with GHDL (tested on Ubuntu)
 
 ```sh
 make                     # full regression: 4 unit TBs + 5 datasets x (trainer + autotrain), about 100 s
@@ -92,7 +92,9 @@ tb_nn_autotrain(SEG7): PASS (same epoch, weights and answers as the reference mo
 
 For step-by-step instructions, see the [ModelSim tutorial](07-modelsim-tutorial.md).
 
-The script has not been run here (no ModelSim licence on this machine). It uses only standard commands.
+Tested with ModelSim – Intel FPGA Edition 2020.1 on Windows. Everything compiles with no errors, and all 14 regression runs print PASS, with the same results as GHDL. In batch mode the whole set takes about 34 s. The only warnings are `NUMERIC_STD` metavalue warnings at time 0, which GHDL hides with `--ieee-asserts=disable-at-0`.
+
+The full regression, the ModelSim counterpart of `make`, is `vsim -c -do sim/regress.do`. It prints a PASS/FAIL table, and its exit code is the number of failed runs. See [7.6](07-modelsim-tutorial.md#76-running-without-the-gui).
 
 ```
 vsim -do sim/modelsim.do                                         # tb_nn_trainer, XOR
@@ -150,6 +152,6 @@ A cycle-by-cycle walk through one training step is in [02-execution-flow.md](02-
 
 ## 5.8 Known limitations of the verification
 
-- Only GHDL was available. The ModelSim and Vivado scripts are untested, and there are no Vivado utilisation or timing numbers.
+- The design was developed with GHDL and has also been checked with ModelSim (all 14 runs pass). The Vivado script is untested, and there are no Vivado utilisation or timing numbers.
 - `ghdl --synth` succeeds for both tops. That shows the code is synthesizable, not that it fits or meets timing on a particular FPGA.
 - The reference model was written by the same author as the RTL. The mutation tests, the golden trace against the earlier 2-layer implementation, and the agreement with the Python port reduce the risk of a shared misunderstanding, but they do not remove it. The Python port is a translation of the same model, not an independent derivation.

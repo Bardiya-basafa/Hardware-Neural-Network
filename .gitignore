@@ -7,3 +7,6 @@ transcript
 xsim.dir/
 *.jou
 *.log
+# ModelSim GUI project (machine-specific absolute paths)
+*.mpf
+*.cr.mti

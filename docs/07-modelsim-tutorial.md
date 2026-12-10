@@ -2,7 +2,7 @@
 
 This tutorial takes you from a fresh copy of the project to a trained network in the ModelSim waveform window. It also applies to Questa.
 
-> **Not tested on ModelSim.** The project was developed with GHDL, and neither `sim/modelsim.do` nor the commands below have been run in ModelSim. The expected results come from the GHDL runs, and the window pictures are simplified drawings, not screenshots. If a step fails, see [7.8 Troubleshooting](#78-troubleshooting).
+> **Tested with ModelSim – Intel FPGA Edition 2020.1 on Windows.** `sim/modelsim.do` compiles all 20 files with no errors. All 14 regression runs print PASS, with the same results as GHDL: the 4 unit test benches, and `tb_nn_trainer` and `tb_nn_autotrain` for each of the 5 datasets. In batch mode the whole set takes about 34 s. The window pictures are simplified drawings, not screenshots. If a step fails, see [7.8 Troubleshooting](#78-troubleshooting).
 
 ## 7.1 What you need
 
@@ -239,13 +239,38 @@ vsim -c work.tb_neuron -do "run -all; quit -f"
 
 On Windows Command Prompt, write each command on one line, without the `\` characters.
 
+### Running every test at once (`sim/regress.do`)
+
+To check everything, use the regression script. It does the same as `make` with GHDL: it compiles once, runs the test benches without waveforms, and prints a summary.
+
+```sh
+vsim -c -do sim/regress.do                                 # all 14 runs, about 45 s
+vsim -c -do "set QUICK 1; do sim/regress.do"               # unit tests + XOR training, a few seconds
+vsim -c -do "set DATASETS {XOR SEG7}; do sim/regress.do"   # unit tests + only these datasets
+```
+
+The end of the output looks like this:
+
+```
+# ==================== regression summary ====================
+#   PASS  tb_activation                 1 s   build/modelsim/tb_activation.log
+#   ...
+#   PASS  tb_nn_autotrain(SEG7)         2 s   build/modelsim/tb_nn_autotrain_SEG7.log
+#   14 of 14 runs passed in 43 s
+#   REGRESSION PASSED
+```
+
+- Every run writes its messages to `build/modelsim/`. If a run fails, open its log to see why.
+- The exit code is the number of failed runs: 0 means all passed, and 99 means compilation failed. In PowerShell read it with `$LASTEXITCODE`; in Command Prompt, with `%ERRORLEVEL%`.
+- From the ModelSim GUI, type `do sim/regress.do` in the Transcript window. The script closes ModelSim when it finishes, so in the GUI it is better to use `sim/modelsim.do` for single runs.
+
 ## 7.7 Creating a ModelSim project (optional)
 
 If you prefer the project interface to the script:
 
 1. **File → New → Project…**, give it a name, and choose a location.
 2. **Add Existing File**, and add all `.vhd` files from the project root and from `tb/`.
-3. Select all files, right-click **Properties → VHDL**, and set the language to **1076-2008**.
+3. Select all files, right-click **Properties → VHDL**, and set the language to **1076-2008**. Do not skip this step. New projects default to VHDL-2002 (`VHDL93 = 2002` in the `.mpf` file), and then every file fails to compile.
 4. Right-click **Compile → Compile Order…** and use the order of the `vcom` command in 7.6. **Auto Generate** also works.
 5. **Compile → Compile All**.
 6. **Simulate → Start Simulation…**, open `work`, and select `tb_nn_trainer`.
@@ -261,7 +286,8 @@ If you prefer the project interface to the script:
 | The `DATASET` value is rejected | Quoting of string generics can differ between versions. Try `-gDATASET="CIRCLE"`, or change the default of `DATASET` in the test bench and compile again. |
 | ModelSim closes, or asks to finish, at the end | The test bench calls `std.env.finish`. Load it with `-onfinish stop`, as the script does. |
 | The wrong dataset or test bench runs | `DS` or `TB` is still set from an earlier run. Set both again. |
-| `CIRCLE` takes very long | It needs about 500 000 clocks. Use the run without the GUI (7.6), or try `XOR` first. |
-| Warnings about `'U'` or metavalues at time 0 | Harmless. Signals are not initialised before reset. |
+| `CIRCLE` takes very long | It needs about 500 000 clocks (about 8 s without the GUI, longer with waveforms). Use the run without the GUI (7.6), or try `XOR` first. |
+| Warnings about `'U'` or metavalues at time 0 | Harmless. Signals are not initialised before reset. Up to about 55 `NUMERIC_STD ... metavalue detected` warnings per run, all at `Time: 0 ps`, are normal. A metavalue warning at a later time is a real problem. |
+| Every file fails in the project interface | The files are compiled as VHDL-2002. See step 3 in 7.7. |
 
-ModelSim creates `work/`, `transcript` and `*.wlf` files in the project root. Git ignores them, and you can delete them at any time.
+ModelSim creates `work/`, `transcript` and `*.wlf` files in the project root, and a project adds `*.mpf` and `*.cr.mti` files. Git ignores all of them, and you can delete them at any time.
