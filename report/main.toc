@@ -1,0 +1,74 @@
+\contentsline {section}{چکیده}{آ}{section*.1}%
+\contentsline {section}{\numberline {1}مقدمه و معرفی موضوع}{1}{section.1}%
+\contentsline {subsection}{\numberline {1.1}زمینه و انگیزه}{1}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}تعریف مسئله}{1}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}دستاوردهای پروژه}{2}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}ساختار گزارش}{2}{subsection.1.4}%
+\contentsline {section}{\numberline {2}روش و الگوریتم}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}مدل شبکه و نمادگذاری}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}گذر رو به جلو}{4}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}تابع هزینه و خطای لایهٔ خروجی}{4}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}انتشار رو به عقب و به‌روزرسانی وزن‌ها}{5}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}حساب ممیز ثابت}{5}{subsection.2.5}%
+\contentsline {paragraph}{گرد کردن و اشباع.}{6}{section*.9}%
+\contentsline {paragraph}{نسخهٔ اصلی وزن‌ها.}{6}{section*.10}%
+\contentsline {subsection}{\numberline {2.6}توابع فعال‌سازی در سخت‌افزار}{7}{subsection.2.6}%
+\contentsline {subsection}{\numberline {2.7}نگاشت الگوریتم به سخت‌افزار}{7}{subsection.2.7}%
+\contentsline {subsection}{\numberline {2.8}روند آموزش و معیار همگرایی}{8}{subsection.2.8}%
+\contentsline {subsection}{\numberline {2.9}مثال عددی: یک گام آموزش}{8}{subsection.2.9}%
+\contentsline {section}{\numberline {3}تحلیل کد \lr {VHDL}}{9}{section.3}%
+\contentsline {subsection}{\numberline {3.1}ساختار کلی و سلسله‌مراتب ماژول‌ها}{9}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}بسته‌ها}{11}{subsection.3.2}%
+\contentsline {paragraph}{بستهٔ \code {nn_pkg}.}{11}{section*.15}%
+\contentsline {paragraph}{بستهٔ \code {datasets_pkg}.}{11}{section*.17}%
+\contentsline {paragraph}{بستهٔ \code {weights_pkg}.}{12}{section*.18}%
+\contentsline {subsection}{\numberline {3.3}بلوک‌های پایه}{12}{subsection.3.3}%
+\contentsline {paragraph}{واحد ضرب‌وجمع \code {mac_unit}.}{12}{section*.19}%
+\contentsline {paragraph}{توابع فعال‌سازی.}{12}{section*.21}%
+\contentsline {subsection}{\numberline {3.4}ماژول \lr {\texttt {neuron}}}{12}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}ماژول \lr {\texttt {layer}}}{13}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}ماژول \lr {\texttt {nn\_top}}: استنتاج با وزن ثابت}{14}{subsection.3.6}%
+\contentsline {subsection}{\numberline {3.7}ماژول \lr {\texttt {nn\_trainer}}: شبکهٔ آموزش‌پذیر}{14}{subsection.3.7}%
+\contentsline {paragraph}{ساختار داخلی.}{15}{section*.26}%
+\contentsline {paragraph}{ماشین حالت کنترل.}{16}{section*.28}%
+\contentsline {paragraph}{ضرب‌کنندهٔ مشترک.}{16}{section*.30}%
+\contentsline {paragraph}{نشانی‌دهی بدون ضرب.}{16}{section*.32}%
+\contentsline {paragraph}{تأخیر.}{17}{section*.34}%
+\contentsline {subsection}{\numberline {3.8}ماژول \lr {\texttt {nn\_autotrain}}: آموزش خودکار روی تراشه}{17}{subsection.3.8}%
+\contentsline {paragraph}{ترتیب‌دهنده.}{18}{section*.36}%
+\contentsline {subsection}{\numberline {3.9}ماژول \lr {\texttt {nn\_train\_top}}}{19}{subsection.3.9}%
+\contentsline {section}{\numberline {4}تست‌بنچ و سناریوهای آزمون}{19}{section.4}%
+\contentsline {subsection}{\numberline {4.1}راهبرد راستی‌آزمایی}{19}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}مدل مرجع \lr {\texttt {tb\_ref\_pkg}}}{20}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}تست‌بنچ‌ها و سناریوهای آزمون}{20}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}مسائل آموزشی}{21}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}مدل نرم‌افزاری بیت‌دقیق}{23}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}اجرای خودکار آزمون‌ها}{23}{subsection.4.6}%
+\contentsline {subsection}{\numberline {4.7}آزمون جهش: آیا آزمون‌ها خطا را تشخیص می‌دهند؟}{23}{subsection.4.7}%
+\contentsline {section}{\numberline {5}شبیه‌سازی و نتایج}{24}{section.5}%
+\contentsline {subsection}{\numberline {5.1}محیط شبیه‌سازی}{24}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}نتیجهٔ کلی آزمون‌ها}{24}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}شکل موج بلوک‌های پایه}{25}{subsection.5.3}%
+\contentsline {paragraph}{نورون.}{25}{section*.47}%
+\contentsline {paragraph}{لایه.}{26}{section*.49}%
+\contentsline {paragraph}{شبکهٔ استنتاج با وزن ثابت.}{26}{section*.51}%
+\contentsline {subsection}{\numberline {5.4}شکل موج یک گام آموزش}{27}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}شکل موج کل فرایند آموزش}{28}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}شکل موج آموزش خودکار روی تراشه}{29}{subsection.5.6}%
+\contentsline {subsection}{\numberline {5.7}منحنی‌های یادگیری}{30}{subsection.5.7}%
+\contentsline {paragraph}{مقایسه با مدل نرم‌افزاری.}{31}{section*.60}%
+\contentsline {subsection}{\numberline {5.8}عملکرد زمانی}{31}{subsection.5.8}%
+\contentsline {paragraph}{اثر نرخ یادگیری.}{32}{section*.63}%
+\contentsline {subsection}{\numberline {5.9}پاسخ شبکه‌های آموزش‌دیده}{33}{subsection.5.9}%
+\contentsline {section}{\numberline {6}نوآوری پروژه و تفاوت با رویکرد متداول}{34}{section.6}%
+\contentsline {subsection}{\numberline {6.1}دو رویکرد: بارگذاری وزن‌ها در برابر آموزش روی تراشه}{34}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}جنبه‌های نوآورانهٔ طرح}{35}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}هزینه‌ها و محدودیت‌ها}{36}{subsection.6.3}%
+\contentsline {section}{\numberline {7}نتیجه‌گیری و کارهای آینده}{37}{section.7}%
+\contentsline {subsection}{\numberline {7.1}نتیجه‌گیری}{37}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}کارهای آینده}{38}{subsection.7.2}%
+\contentsline {section}{\numberline {8}منابع و مراجع}{38}{section.8}%
+\contentsline {section}{\numberline {9}اصول نگارش و پژوهش}{40}{section.9}%
+\contentsline {subsection}{\numberline {9.1}اصول نگارش}{40}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}اصول پژوهش و تکرارپذیری}{40}{subsection.9.2}%
+\contentsline {subsection}{\numberline {9.3}امانت‌داری علمی}{41}{subsection.9.3}%

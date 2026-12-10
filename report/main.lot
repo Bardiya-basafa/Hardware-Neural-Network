@@ -1,0 +1,20 @@
+\contentsline {table}{\numberline {1}{\ignorespaces قالب‌های عددی ممیز ثابت در طرح.}}{6}{table.caption.7}%
+\contentsline {table}{\numberline {2}{\ignorespaces گام‌های سخت‌افزاری یک گام آموزش و قالب‌های عددی هر گام.}}{7}{table.caption.12}%
+\contentsline {table}{\numberline {3}{\ignorespaces فایل‌های منبع طرح به ترتیب کامپایل.}}{10}{table.caption.14}%
+\contentsline {table}{\numberline {4}{\ignorespaces پارامتر عمومی و پورت‌های ماژول \code {neuron}.}}{13}{table.caption.22}%
+\contentsline {table}{\numberline {5}{\ignorespaces پارامترهای عمومی و پورت‌های ماژول \code {layer}.}}{14}{table.caption.24}%
+\contentsline {table}{\numberline {6}{\ignorespaces پارامترهای عمومی و پورت‌های ماژول \code {nn_trainer}.}}{15}{table.caption.25}%
+\contentsline {table}{\numberline {7}{\ignorespaces عملوندهای ضرب‌کنندهٔ مشترک در هر حالت.}}{16}{table.caption.31}%
+\contentsline {table}{\numberline {8}{\ignorespaces پورت‌های ماژول \code {nn_autotrain}.}}{18}{table.caption.35}%
+\contentsline {table}{\numberline {9}{\ignorespaces زیربرنامه‌های مدل مرجع \code {tb_ref_pkg}.}}{20}{table.caption.39}%
+\contentsline {table}{\numberline {10}{\ignorespaces تست‌بنچ‌ها، سناریوها و معیار موفقیت.}}{21}{table.caption.40}%
+\contentsline {table}{\numberline {11}{\ignorespaces مسائل آموزشی و توپولوژی شبکه‌ها.}}{22}{table.caption.41}%
+\contentsline {table}{\numberline {12}{\ignorespaces ابرپارامترهای آموزش برای هر مسئله.}}{23}{table.caption.43}%
+\contentsline {table}{\numberline {13}{\ignorespaces نتیجهٔ آزمون جهش در \en {ModelSim}: نخستین گام ناسازگار با مدل مرجع و نتیجهٔ نهایی.}}{24}{table.caption.45}%
+\contentsline {table}{\numberline {14}{\ignorespaces نتیجهٔ چهارده اجرای آزمون خودکار در \en {ModelSim}.}}{25}{table.caption.46}%
+\contentsline {table}{\numberline {15}{\ignorespaces نتایج آموزش و تأخیرهای اندازه‌گیری‌شده در \en {ModelSim}.}}{32}{table.caption.61}%
+\contentsline {table}{\numberline {16}{\ignorespaces اثر نرخ یادگیری بر تعداد دوره‌های لازم برای آموزش \en {XOR} (شبیه‌سازی \en {ModelSim}).}}{33}{table.caption.64}%
+\contentsline {table}{\numberline {17}{\ignorespaces خروجی شبکه‌های \en {XOR} و \code {PARITY3} پس از آموزش.}}{33}{table.caption.65}%
+\contentsline {table}{\numberline {18}{\ignorespaces پاسخ شبکهٔ \code {SEG7} پس از آموزش: بیشترین خروجی و قوی‌ترین رقیب برای هر رقم.}}{34}{table.caption.66}%
+\contentsline {table}{\numberline {19}{\ignorespaces مقایسهٔ شبکهٔ وزن‌ثابت \code {nn_top} با شبکهٔ آموزش‌پذیر \code {nn_trainer}/\code {nn_autotrain}.}}{35}{table.caption.68}%
+\contentsline {table}{\numberline {20}{\ignorespaces اسکریپت‌های تولید داده‌ها و شکل‌های گزارش.}}{41}{table.caption.69}%
