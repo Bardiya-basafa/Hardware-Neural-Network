@@ -2,7 +2,7 @@
 
 In [chapter 1](01-architecture.md) you met the blocks. Now we press "play".
 
-This chapter follows one run from the command you type to the final `PASS`. Then it zooms in, level by level, until you see one single multiplication in one single clock. Each step names the source line that does it, as `file:line`.
+This chapter follows one run from the command you type to the final `PASS`. Then it zooms in, level by level, until you see one single multiplication in one single clock. Many steps name the source line that does them, as `file:line`.
 
 **After this chapter you can:**
 
@@ -10,13 +10,15 @@ This chapter follows one run from the command you type to the final `PASS`. Then
 - read a waveform of `nn_trainer` without getting lost;
 - predict how long any network takes.
 
-**You need from chapter 1:** neuron, layer, level, Q4.4, the done → start chain, and the 2-4-1 example.
+**You need from chapter 1:** neuron, layer, level, Q4.4, the done → start chain, and the 2-4-1 example with `x = (1, 1)`.
+
+The solutions to all **Your turn** exercises are in section 2.14.
 
 ---
 
 ## 2.0 The big picture
 
-Think of a map with a zoom button:
+**Why we need a map.** A training run has about 4600 clocks, and in each clock dozens of signals change. If you open the waveform without a plan, you only see noise. So we look at it like a map with a zoom button:
 
 ```
 LEVEL 0  tools         make ─► ghdl -a ─► ghdl --elab-run ─► simulator ─► PASS/FAIL
@@ -62,6 +64,31 @@ flowchart TD
   O --> P
 ```
 
+### One rule before we start: registers are one clock late
+
+Everything in this chapter depends on this rule: **a register shows its new value one clock after it was computed.** Here is the tiniest example, a counter with `cnt <= cnt + 1`:
+
+```
+clock            0    1    2    3
+cnt (you see)    0    1    2    3
+cnt + 1          1    2    3    4        computed now, visible in the next clock
+```
+
+The real example, from the neuron of chapter 1:
+
+```
+clock            1      2      3
+x_in * w_in    128     96      -         the products
+acc (you see)    0    128    224         always one clock behind
+```
+
+The edge case is a register that is *not* written. In the clock after 3, `mac_en` is 0, so `acc` keeps 224. A register never forgets by itself.
+
+**How I count clocks:** "clock n" shows the values just before rising edge n. So it shows exactly what that edge will use.
+
+**Question:** Why does hardware use registers at all, if they are late?
+**Answer:** Signals need a little time to travel through multipliers and adders, and they arrive at different moments. The register waits for the clock edge, when everything has settled, and then stores one clean value.
+
 ---
 
 ## 2.1 Level 0: where everything starts (tools)
@@ -87,19 +114,33 @@ nn_pkg ─► datasets_pkg, weights_pkg ─► mac_unit, activations ─► neur
        ─► nn_top, nn_trainer ─► nn_autotrain ─► nn_train_top ─► tb_ref_pkg ─► test benches
 ```
 
-If `neuron.vhd` came before `mac_unit.vhd`, GHDL would report that `mac_unit` does not exist.
+Three cases:
 
-**Three details:**
+```
+nn_pkg, mac_unit, neuron     works: every file finds what it needs
+neuron, mac_unit, nn_pkg     fails: neuron asks for nn_pkg, and it is not there yet
+mac_unit, nn_pkg changed     a changed package means: compile everything that uses it again
+```
+
+The third case is why the `Makefile` compiles all files again as soon as one source file has changed. It is simple and always correct.
+
+**Three details of the command:**
 
 - `--std=08` selects VHDL-2008. The code needs it.
 - `-gDATASET=XOR` sets the generic `DATASET` from the command line, without editing a file.
 - `--ieee-asserts=disable-at-0` hides warnings at time 0. Before reset, some signals are `'U'` ("uninitialised"), and that is normal at this moment.
 
-ModelSim (`sim/modelsim.do`) and Vivado (`sim/vivado.tcl`) do the same three steps: compile, elaborate, run.
+**Question:** What is the difference between compiling and elaborating?
+**Answer:** Compiling checks each file and stores it. Nothing exists yet. Elaborating builds one concrete circuit from it, with real sizes. It is like the difference between a house plan and a house.
+
+**Question:** Do I need `make`?
+**Answer:** No. ModelSim (`sim/modelsim.do`) and Vivado (`sim/vivado.tcl`) do the same three steps: compile, elaborate, run.
+
+---
 
 ## 2.2 Elaboration: what exists before time 0
 
-**Elaboration** builds the circuit before the clock starts. It is like a constructor in Python: `__init__` runs once, and then the object lives.
+**Why it matters.** The files do not say "4 neurons" anywhere. They say `N_NEURONS`. So at some moment, somebody must fill in the numbers and create the parts. This moment is the **elaboration**. It is like a constructor in Python: `__init__` runs once, and then the object lives.
 
 For XOR, this is built, step by step:
 
@@ -127,17 +168,35 @@ For XOR, this is built, step by step:
 4. **Each layer creates its neurons** (`layer.vhd:72`). Each neuron contains one MAC and one activation (`neuron.vhd:57-79`).
 5. **The registers get their start values:** `wm = W_INIT` and `bm = B_INIT`.
 
-Now the harder example, PARITY3. Its topology is (3, 8, 8, 1). It becomes 3 layers with 8 + 8 + 1 = 17 neurons, so 17 MACs, one backprop multiplier, and 96 + 17 = 113 parameter registers. No VHDL file changed. Only the generic did.
+**Harder example: PARITY3.** Its topology is (3, 8, 8, 1):
+
+```
+layers       3                    (one less than the number of sizes)
+neurons      8 + 8 + 1  =  17     so 17 MACs, plus 1 multiplier for backprop
+parameters   96 + 17    = 113     so 113 registers of 16 bits
+WB           0, 3*8, 3*8 + 8*8  =  (0, 24, 88)
+```
+
+No VHDL file changed. Only the generic did.
+
+**Edge case: something does not fit.** Run `make train DS=XOX`. There is no such dataset, so elaboration stops with `error due to assertion failure`. GHDL shows the line that stopped it, `datasets_pkg.vhd:60`, and there you can read the reason: `unknown dataset`. If the lists of initial weights had the wrong length, an `assert` in `nn_trainer` would stop it in the same way. This is good: a clear error before time 0 is much better than strange numbers later.
+
+**Question:** Can the network get more neurons while it runs?
+**Answer:** No. Neurons are real circuits. A chip cannot grow new ones. To change the topology, you build the hardware again.
+
+---
 
 ## 2.3 Level 1: the test-bench process (`tb/tb_nn_trainer.vhd`)
 
-A **test bench** is VHDL that plays the outside world. It creates the clock, feeds inputs and checks outputs. This one has two parallel parts:
+**Why we need it.** The trainer is only a part. It has pins, but nobody is connected to them. A **test bench** is VHDL that plays the outside world: it creates the clock, feeds inputs and checks outputs.
+
+This one has two parallel parts. The first creates the clock:
 
 ```vhdl
 clk <= not clk after T / 2 when running;      -- T = 10 ns: one clock is 10 ns
 ```
 
-This line flips the clock every 5 ns, until `running` becomes false. The second part is the main process (`tb/tb_nn_trainer.vhd:126`):
+It flips the clock every 5 ns, until `running` becomes false. The second part is the main process (`tb/tb_nn_trainer.vhd:126`):
 
 | Step | What happens | Line |
 |---|---|---|
@@ -155,7 +214,9 @@ This line flips the clock every 5 ns, until `running` becomes false. The second 
 | 7 | Report PASS or FAIL | `:233-243` |
 | 8 | Stop the clock and end the simulation | `:244-245` |
 
-The procedure `run_sample` (`:134`) is how the epoch loop talks to the hardware:
+### The handshake: how to hand over one sample
+
+A **handshake** is a small agreement between two circuits: "I say `start`, you say `done`." The procedure `run_sample` (`:134`) does it:
 
 ```vhdl
 x_in  <= x_of(s);
@@ -176,7 +237,19 @@ done   ____________________ ...  ____/‾‾‾‾‾\____
           trainer reads x_in, t_in, train
 ```
 
-Why must `start` go back to `'0'`? If it stayed high, the trainer would begin the same sample again as soon as it is idle.
+**Three ways to use `start`:**
+
+```
+start high for 1 clock         correct: the sample runs once
+start stays high               wrong: as soon as the trainer is idle, it starts the same sample again
+start while busy = '1'         lost: the FSM looks at start only in the state IDLE
+```
+
+**Question:** Why does the test bench wait for `done`, and not simply for 37 clocks?
+**Answer:** 37 is only right for 2-4-1. With `done`, the same test bench works for every network.
+
+**Question:** Why is there a reset in the middle, in step 4?
+**Answer:** Step 3 measures the time of one training step. That step really changes the weights. To start the real training from the original weights, the test bench resets again. So in the waveform, the interesting part begins after the *second* reset.
 
 **What you see for XOR:**
 
@@ -192,13 +265,15 @@ x = 1.0 1.0  ->  y = 6.25e-2   (target 0.0)
 tb_nn_trainer(XOR): PASS (every weight update matched the reference model)
 ```
 
-88 training steps = 22 epochs × 4 samples.
+88 training steps = 22 epochs × 4 samples. `5.625e-1` is the VHDL way to print 0.5625.
+
+**Your turn 1.** PARITY3 has 8 samples and converges after 20 epochs. How many `start` pulses with `train = '1'` does the epoch loop give? And how many pulses in total?
 
 ---
 
 ## 2.4 Level 2: one sample inside `nn_trainer`
 
-Now we go inside the trainer. It is controlled by one FSM with seven states:
+**Why an FSM?** One training step needs a forward pass, then errors, then updates, in a strict order. An FSM with seven states makes sure that only one thing happens at a time:
 
 ```mermaid
 stateDiagram-v2
@@ -238,6 +313,8 @@ Three counters remember the position:
 | `UPD` | Correct one weight or one bias per clock | `nn_trainer.vhd:353` |
 | `FINISH` | Raise `done` for one clock | `nn_trainer.vhd:374` |
 
+Remember from chapter 1: a *delta* is the error of one neuron. "Blame" is my word for the part of the error that arrives at a hidden neuron. The *slope* says how strongly a neuron reacts.
+
 As Python loops, everything after the forward pass looks like this. Each comment marks what costs one clock:
 
 ```python
@@ -258,13 +335,15 @@ for l in reversed(range(n_layers)):               # UPD
         B[l][k] -= lr * d[l][k]                   #   1 clock
 ```
 
-**Why this order?** All deltas are computed before any weight changes. Suppose we changed the output weights first. Then the hidden blame would be computed with the *new* weights, although the *old* ones made the mistake. The result would no longer be the correct gradient (chapter 3).
+**Question:** Why are all deltas computed before any weight changes?
+**Answer:** The *old* weights made the mistake. If we changed the output weights first, the hidden blame would be computed with the *new* weights. That blames the wrong neurons by the wrong amount.
+
+**Question:** Why does backprop go from the last layer to the first?
+**Answer:** Only the output has a target, so only there do we know the error directly. The error of a hidden neuron depends on the errors of the neurons after it. So we must start at the end.
 
 ### The complete timeline for our example
 
-This is a real trace: XOR, `x = (1, 1)`, `t = 0`, initial weights.
-
-**How I count clocks:** clock 0 is the one where the trainer sees `start = '1'`. "Clock n" shows the values just before rising edge n, so it shows what that edge will use.
+This is a real trace: XOR, `x = (1, 1)`, `t = 0`, initial weights. Clock 0 is the one where the trainer sees `start = '1'`.
 
 ```
 clock    0      1 ......... 10     11          12 ............. 19     20 ... 24     25 ... 36     37       38
@@ -301,15 +380,48 @@ Here is every multiplication of the learning part. `prod` is `mul_a × mul_b`:
 | 31–33 | `UPD` | 0 2 · | 50 | 16 | 800 | hidden neuron 2 |
 | 34–36 | `UPD` | 0 3 · | −43 | 16 | −688 | hidden neuron 3 |
 
-Look at clocks 21 and 20. The inputs were 3 and 16, so the change of `wm(9)` is much smaller. **A weight whose input was small did little harm, so it changes little.** That is the whole spirit of training.
+### Three rows, solved completely
 
-You do not need to know yet *why* 1843 × 144 is the right product. Chapter 3 explains it. Here, just see *when* it happens.
+**Tiny: clock 20.** The first weight of the output layer:
 
-**Two ways to count "latency".** The number 37 ends at edge 37, where `FINISH` sets `done`. `done` is a register, so you *see* it high in clock 38. The test bench prints 37 because it measures up to the moment `done` rises.
+```
+prod    = 144 * 16      = 2304        output delta x its input h0
+change  = 2304 / 2      = 1152        learning rate 1/2
+wm(8)   = 1843 - 1152   =  691        old value minus change
+```
 
-### A harder example: PARITY3 (3-8-8-1)
+**Harder: clock 28, a negative delta.** The first weight of hidden neuron 1:
 
-Now there are two hidden layers, so the blame travels down twice:
+```
+prod    = -58 * 16      = -928
+change  = -928 / 2      = -464
+wm(2)   = -1843 - (-464) = -1379      minus a negative number: the weight goes UP
+```
+
+**Edge case: an input of 0.** Our example has none, so take the sample `(0, 1)`. There, the delta of hidden neuron 0 is −65, and `x0` is 0:
+
+```
+prod    = -65 * 0       = 0
+wm(0)   = 2048 - 0      = 2048        nothing changes
+```
+
+The clock is still used. The FSM does not check for zeros, it simply does the work.
+
+Now compare clocks 20 and 21. The inputs were 16 and 3, so the change of `wm(9)` is much smaller. **A weight whose input was small did little harm, so it changes little.** That is the whole spirit of training.
+
+You do not need to know yet *why* these are the right products. Chapter 3 explains it. Here, just see *when* they happen.
+
+**Question:** `j_cnt` goes to 4 in clock 24, but the output neuron has only the inputs 0 to 3. Is that a bug?
+**Answer:** No. One step past the last input means "the bias". The bias is treated like a weight whose input is always 1.0 (16).
+
+**Question:** Is it 37 or 38 clocks?
+**Answer:** The number 37 ends at edge 37, where the state `FINISH` sets `done`. `done` is a register, so you *see* it high in clock 38. This is the "one clock late" rule from section 2.0.
+
+### Counting clocks for other networks
+
+You know the tiny case: 2-4-1 needs 37 clocks.
+
+**Harder example: PARITY3 (3-8-8-1).** There are two hidden layers, so the blame travels down twice:
 
 | Phase | Calculation | Clocks |
 |---|---|---|
@@ -321,17 +433,22 @@ Now there are two hidden layers, so the blame travels down twice:
 | `FINISH` | | 1 |
 | **Total** | | **228** |
 
-Why 72 the second time? A neuron in the lower hidden layer feeds *eight* neurons above it, so it collects eight terms of blame. In 2-4-1, each hidden neuron feeds only one output, so there is one term.
+**Edge case: inference on the same network.** With `train = '0'`, the FSM goes from `FWD` directly to `FINISH`: 25 + 1 = **26 clocks**.
+
+**Question:** Why does the blame through layer 1 take 72 clocks, but through layer 2 only 16?
+**Answer:** A neuron in the lower hidden layer feeds *eight* neurons above it. So it collects eight terms of blame. A neuron in the upper hidden layer feeds only the one output.
 
 The general formula is in [chapter 1](01-architecture.md#17-nn_trainer--trainable-network-of-any-depth).
 
-**Your turn.** How many clocks does the update of a 2-6-3 network take? (Answer: 3·(6+1) + 6·(2+1) = 21 + 18 = **39**.)
+**Your turn 2.** How many clocks does the state `UPD` take in a 2-6-3 network? And how many clocks do `BP_ACC` and `BP_MUL` take together?
 
 ---
 
 ## 2.5 Level 3–4: the forward pass
 
-Now zoom into clocks 0 to 10. `lstart` is the vector of start signals:
+Now zoom into clocks 0 to 10.
+
+**The problem.** The layers must work one after the other, because each needs the outputs of the one before. Somebody must say "now you". The solution is the vector `lstart`:
 
 - `lstart(0)` starts layer 0;
 - `lstart(1)` is the done of layer 0 **and** the start of layer 1;
@@ -346,7 +463,7 @@ layer 1                                   start   idx=0   idx=1   idx=2   idx=3 
 
 Clock 4 is the last clock of layer 0 and the first clock of layer 1. No clock is lost between them.
 
-The same clocks with the numbers inside the neurons:
+**The same clocks with the numbers inside the neurons:**
 
 ```
 hidden neuron 0 (weights 8, 6, bias 2)        output neuron (weights 7, -6, 6, -5, bias 0)
@@ -359,9 +476,20 @@ clock  x_in  w_in   acc                       clock  x_in  w_in   acc
                                                10    done = 1, y_out = 9
 ```
 
-Follow the right side: 112, then 112 − 18 = 94, then 94 + 30 = 124, then 124 − 65 = 59. ✓
+**Tiny example: the left side.** Two products: 0, then 128, then 128 + 96 = 224. With the bias this gives 16.
 
-Now the general picture for a layer with N inputs. The layer FSM and the neuron FSM run side by side:
+**Harder example: the right side.** Four products: 112, then 112 − 18 = 94, then 94 + 30 = 124, then 124 − 65 = 59. The sigmoid table makes 9 of it.
+
+**Edge case: a layer with only one input.** `idx` is 0 in the first clock, and this is also the last input:
+
+```
+clock      0        1                  2         3
+           start    idx=0 and last     FINISH    done = 1          N + 2 = 3
+```
+
+### The general picture for a layer with N inputs
+
+The layer FSM and the neuron FSM run side by side:
 
 ```
 clock      0            1           2          ...  N            N+1               N+2
@@ -379,15 +507,21 @@ Where this is in the code:
 - The activation works in the same clock, without a register (`neuron.vhd:70-78`).
 - The layers are chained in `nn_trainer.vhd:191-194`.
 
-**Why no central controller?** The trainer FSM simply waits in `FWD` for `lstart(NL)`. It does not know how many layers there are, or how long they take. So the same FSM works for every topology.
+**Question:** Why is there no central controller that starts each layer?
+**Answer:** It is not needed. The trainer FSM simply waits in `FWD` for `lstart(NL)`. It does not know how many layers there are, or how long they take. So the same FSM works for every topology.
+
+**Question:** What do the neurons of layer 0 do while layer 1 works?
+**Answer:** Nothing. They keep their outputs in `y_out`, and layer 1 has already copied them. A faster design could give layer 0 the next sample meanwhile (this is called *pipelining*). This project does not do it, because the weights change after each sample.
+
+**Your turn 3.** In a 3-8-8-1 network, in which clock does `lstart(1)` go high? And `lstart(2)` and `lstart(3)`?
 
 ---
 
 ## 2.6 Level 5: one clock of back-propagation
 
-Now the smallest level: clocks 12 and 13 of the table above. We compute the delta of hidden neuron 0.
+Now the smallest level: clocks 12 and 13 of the big table. We compute the delta of hidden neuron 0. There is only one multiplier, so the work is done in two clocks.
 
-**Clock 12, state `BP_ACC`** (l = 1, k = 0, j = 0, `w_addr = 8`)
+**Clock 12, state `BP_ACC`:** weight × delta (l = 1, k = 0, j = 0, `w_addr = 8`)
 
 ```
  wm(8) = 1843 ──►┐
@@ -411,9 +545,7 @@ Now the smallest level: clocks 12 and 13 of the table above. We compute the delt
    ```
    There is only one output neuron, so the sum is already complete. The next state is `BP_MUL`.
 
-The check `if w_addr < N_W` protects against reading outside the array. In clock 24, after the last weight, `w_addr` is 12, but the last valid index is 11.
-
-**Clock 13, state `BP_MUL`**
+**Clock 13, state `BP_MUL`:** blame × slope
 
 ```
  bacc = 265392 ─►( /4096, round )─ 65 ─►┐
@@ -426,13 +558,41 @@ The check `if w_addr < N_W` protects against reading outside the array. In clock
 3. `65 × 256 = 16640`, and `16640 / 256 = 65`. At the edge, `d(0)` becomes 65.
 4. At the same edge, `bacc` becomes 0, `j_cnt` becomes 1 and `w_addr` becomes 9. The FSM goes back to `BP_ACC` for hidden neuron 1.
 
-**An important detail:** `bacc` is stored at the *end* of clock 12, so clock 13 can use it. If you look for 265392 in `bacc` during clock 12, you will find 0. `prod` has it already, `bacc` not yet.
+**Harder example: two outputs.** Suppose a hidden neuron feeds two output neurons, with the weights 2048 (0.5) and −1024 (−0.25). The output deltas are 100 and 40. Now `BP_ACC` needs two clocks:
+
+```
+clock a   BP_ACC   prod = 2048 * 100   =  204800      bacc: 0      -> 204800
+clock b   BP_ACC   prod = -1024 * 40   =  -40960      bacc: 204800 -> 163840
+clock c   BP_MUL   163840 / 4096 = 40,  40 * 256 = 10240,  / 256  -> delta = 40
+```
+
+**Edge case: a silent neuron.** For the sample `(0, 1)`, hidden neuron 2 has the output 0, and the output delta is −144:
+
+```
+BP_ACC   prod = 1434 * (-144) = -206496      bacc = -206496
+BP_MUL   -206496 / 4096 = -50.4 -> -50       there IS blame ...
+         slope of a silent ReLU = 0
+         -50 * 0 = 0                         ... but the delta is 0
+```
+
+The neuron was silent, so it did not cause the error. It will not change.
+
+**Question:** I look at `bacc` in clock 12 and see 0, not 265392. Why?
+**Answer:** `bacc` is a register. It takes the value at the *end* of clock 12. `prod` is not a register, so it shows 265392 already in clock 12.
+
+**Question:** What is the check `if w_addr < N_W` for?
+**Answer:** It protects against reading outside the array. The last valid index is 11. But in clock 24, after the last output weight, `w_addr` is 12. In the simulator, reading `wm(12)` would stop the run with an error.
+
+**Question:** Why divide by 4096 in one place and by 256 in another?
+**Answer:** The products have different numbers of fraction bits. The master weight has 12 (4096 = 2¹²), and the slope has 8 (256 = 2⁸). Each division removes exactly what the multiplication added. Chapter 3 has a table for this.
+
+**Your turn 4.** Do clocks 16 and 17 by hand: `mul_a`, `mul_b`, `prod`, and the delta.
 
 ---
 
 ## 2.7 Data flow: where every value lives
 
-So far we followed time. Now we follow the data, with our example's numbers:
+So far we followed time. Now we follow the data. This helps when you see a wrong number and ask: "where did this come from?"
 
 ```mermaid
 flowchart LR
@@ -466,7 +626,19 @@ There is a loop: `wm → layers → acts → multiplier → wm`. **That loop is 
 | Deltas | `d` (same order as the biases) | Q8.8 | `OUT_DELTA`, `BP_MUL` | `BP_ACC`, `UPD` |
 | Blame sum | `bacc` | Q.20, 40 bit | `BP_ACC` | `BP_MUL` |
 
-**Why the copies `x_lat` and `t_lat`?** The sample is needed again at the end: `x` in clocks 25–36, `t` in clock 11. The outside world promised to hold it only in clock 0.
+**Follow three values:**
+
+```
+x0 = 16       port x_in -> x_lat = acts(0) -> layer 0 (clock 1) -> UPD (clock 25) -> changes wm(0)
+h1 = 3        layer 0 -> acts(3) -> layer 1 (clock 6) -> slope (clock 15) -> UPD (clock 21)
+wm(0) = 2048  rounded to 8 -> layer 0 (clock 1) -> replaced by 1528 at the end of clock 25
+```
+
+**Question:** Why are there the copies `x_lat` and `t_lat`?
+**Answer:** The sample is needed again late: `t` in clock 11, and `x` in clocks 25–36. The outside world promised to hold it only in clock 0.
+
+**Question:** `wm` changes during `UPD`. Does the forward pass not get confused?
+**Answer:** No. The layers are idle at that time. `wq` follows `wm` at once, but nobody reads it before the next `start`.
 
 ---
 
@@ -513,12 +685,22 @@ sequencer  S_ISSUE   S_WAIT              S_WAIT        S_ISSUE (next sample)
 trainer    IDLE      working ... FINISH  IDLE, done=1  IDLE, start again
 ```
 
-From one `S_ISSUE` to the next: **39 clocks = 37 + 2**. An evaluation takes 11 + 2 = 13.
+From one `S_ISSUE` to the next: **39 clocks = 37 + 2**.
+
+**Question:** What are the 2 extra clocks?
+**Answer:** One is `S_ISSUE` itself, or in other words clock 0, which the 37 does not include. The other is clock 38, where the sequencer sees `done` and moves on.
+
+**Three calculations:**
 
 ```
-one epoch   4*39 + 4*13 + 1 (S_CHECK) = 209
-22 epochs   22 * 209 + 1              = 4599 clocks     (simulation prints 4599)
+XOR, one epoch        4*39 + 4*13 + 1 (S_CHECK)       =   209 clocks
+XOR, 22 epochs        22 * 209 + 1                    =  4599 clocks      (simulation prints 4599)
+PARITY3, 20 epochs    20 * (8*230 + 8*28 + 1) + 1     = 41301 clocks      (simulation prints 41301)
 ```
+
+The 13 is one evaluation: 11 + 2.
+
+The edge case is a question to the *trained* network. It does not go through `S_ISSUE`. `q_start` starts the trainer directly from `S_IDLE`, and 12 clocks later (for 2-4-1) `q_done` is high: 11, plus the "one clock late" of `done`.
 
 ### Where it is in the code
 
@@ -531,7 +713,15 @@ one epoch   4*39 + 4*13 + 1 (S_CHECK) = 209
 | Test bench: `go`, wait for the end | `tb/tb_nn_autotrain.vhd:137`, `:141` |
 | Test bench: questions | `tb/tb_nn_autotrain.vhd:155` |
 
-This is a strong test. Hardware and software must stop in the *same epoch* with *identical weights*. One wrong rounding anywhere in 88 training steps would very probably show up.
+**Question:** Why is this test so strong?
+**Answer:** Hardware and software must stop in the *same epoch* with *identical weights*. One wrong rounding anywhere in 88 training steps would very probably show up.
+
+**Question:** What happens if I press `go` a second time after training?
+**Answer:** It trains again, starting from the weights it already has. Only `rst` brings back the initial weights.
+
+**Your turn 5.** A 2-4-1 network trains on 10 samples and needs 5 epochs in `nn_autotrain`. How many clocks is that?
+
+---
 
 ## 2.9 Where it ends
 
@@ -542,6 +732,11 @@ This is a strong test. Hardware and software must stop in the *same epoch* with 
 | Real hardware (`nn_train_top`) | The sequencer is back in `S_IDLE` | `finished` and `converged` are high. Then the question port works. |
 | One `start` pulse | State `FINISH` | `done` for one clock. The weights are already updated. |
 | Unit test benches | All vectors checked | `tb_neuron: PASS (200 vectors)` |
+
+**Question:** Does real hardware also "end"?
+**Answer:** No. A chip runs as long as it has power. "Finished" only means that the sequencer waits in `S_IDLE`.
+
+---
 
 ## 2.10 Inference-only path (`nn_top`)
 
@@ -556,6 +751,8 @@ layer 2                                      start   add      add       finish  
 ```
 
 The sum in layer 2 is 512 − 512 = 0, so `y = 0`. That is correct: 1 XOR 1 = 0. It takes **8 clocks**.
+
+A second input, `x = (0, 1)`: layer 1 gives h = (16, 0), layer 2 computes 16·16 + 0·(−32) = 256, and y = 16 (1.0). It also takes 8 clocks. **The time never depends on the values, only on the sizes.**
 
 ---
 
@@ -612,9 +809,23 @@ clocks 11..14: ['OUT_DELTA', 'BP_ACC', 'BP_MUL', 'BP_ACC']
 XOR run: 4599 clocks
 ```
 
-Every number equals the one from the VHDL simulation. In Python, `yield` hands out one value at a time. Here, one `yield` is one clock.
+Every number equals the one from the VHDL simulation.
 
-To see the real thing, run `make train DS=XOR` and `make auto DS=XOR`. For a waveform, run `make wave TB=tb_nn_trainer DS=XOR` and open `build/tb_nn_trainer.ghw` in GTKWave. Look at `u_dut/state`, `lstart`, `prod` and `bacc`.
+**Follow it for 2-4-1:**
+
+1. The first loop runs for l = 0 and l = 1. It gives 2 + 2 = 4 and then 4 + 2 = 6 times `FWD`. Together 10.
+2. `s[-1]` is the last size, 1. So one `OUT_DELTA`.
+3. The next loop runs only for l = 1. For each of the 4 hidden neurons: 1 × `BP_ACC` and 1 × `BP_MUL`. Together 8.
+4. The last loop: layer 1 has 1 neuron × (4 + 1), and layer 0 has 4 neurons × (2 + 1). Together 17 × `UPD`.
+5. One `FINISH`. The total is 37.
+
+**Question:** What does `yield` do?
+**Answer:** It hands out one value and then continues later. Here, one `yield` is one clock. `yield from [...]` hands out all values of a list, one by one.
+
+**Question:** Why print `states[10:14]` for the clocks 11 to 14?
+**Answer:** The list begins with clock 1 at place 0. So clock n is at place n − 1.
+
+To see the real thing, run `make train DS=XOR` and `make auto DS=XOR`. For a waveform, run `make wave TB=tb_nn_trainer DS=XOR` and open `build/tb_nn_trainer.ghw` in GTKWave, a waveform viewer. Look at `u_dut/state`, `lstart`, `prod` and `bacc`.
 
 ## 2.12 Common mistakes
 
@@ -646,16 +857,24 @@ To see the real thing, run `make train DS=XOR` and `make auto DS=XOR`. For a wav
 2. In which clock is `wm(0)` updated? In which clock can you first *see* the new value?
 3. How many clocks does an inference take in a 4-3-2 network?
 4. Count the clocks of each phase of a 4-3-2 training step.
-5. A dataset has 10 samples on a 2-4-1 network and needs 5 epochs in `nn_autotrain`. How many clocks is that?
+5. Clock 33 of the big table: which register changes, and what is its new value? (The old bias of hidden neuron 2 is 205.)
 6. Why does the network `(2, 1)` never enter `BP_ACC`?
 
-**Solutions**
+### Solutions to "Your turn"
 
-1. State `UPD`, operands 144 (output delta) × 5 (h2) = 720. It changes `wm(10)`.
+1. 20 × 8 = **160** training pulses. Each epoch also has 8 evaluations, so there are **320** pulses in the loop.
+2. `UPD`: 3·(6+1) + 6·(2+1) = 21 + 18 = **39**. Backprop: 6·(3+1) = **24**, which is 18 × `BP_ACC` and 6 × `BP_MUL`.
+3. Layer 0 has 3 inputs: clock 3 + 2 = **5**. Layer 1 has 8 inputs: 5 + 10 = **15**. Layer 2 has 8 inputs: 15 + 10 = **25**.
+4. Clock 16: `mul_a` = 1434, `mul_b` = 144, `prod` = 206496. Clock 17: 206496/4096 = 50.4 → 50. `h2 = 5` is positive, so the slope is 256. 50 × 256 / 256 = **50**.
+5. 5 · (10·39 + 10·13 + 1) + 1 = 5 · 521 + 1 = **2606 clocks**. Check it with `autotrain_clocks([2, 4, 1], 10, 5)`.
+
+### Solutions to the exercises
+
+1. State `UPD`, operands 144 (output delta) × 5 (h2) = 720. It changes `wm(10)`: 1434 − 360 = 1074.
 2. It is updated at the edge that ends clock **25**. The new value, 1528, is visible in clock **26**.
 3. (4+2) + (3+2) + 1 = **12 clocks**.
 4. Forward 11. `OUT_DELTA` 2. Hidden 3·(2+1) = 9. `UPD` 2·(3+1) + 3·(4+1) = 23. `FINISH` 1. Total **46 clocks**.
-5. 5 · (10·39 + 10·13 + 1) + 1 = 5 · 521 + 1 = **2606 clocks**. Check it with `autotrain_clocks([2, 4, 1], 10, 5)`.
+5. Clocks 31–33 belong to hidden neuron 2, and the third one is the bias, `bm(2)`. 50 × 16 = 800, half of it is 400, and 205 − 400 = **−195**.
 6. It has one layer and no hidden neurons, so nobody needs blame. `OUT_DELTA` goes directly to `UPD` (`if NL > 1`).
 
 **Next:** [chapter 3](03-fixed-point-and-math.md) answers the open question: *why* are these the right multiplications?
