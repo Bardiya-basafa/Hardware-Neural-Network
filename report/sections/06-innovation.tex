@@ -14,29 +14,30 @@
 \begin{figure}[H]
 \centering
 \begin{latin}
-\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small}]
+\begin{tikzpicture}[every node/.style={font=\small}]
   % conventional flow
-  \node[font=\bfseries\small] (h1) {Conventional: train offline, load weights};
-  \node[blkg,below=4mm of h1,minimum width=48mm] (sw1) {software training (float)\\[-1pt]\scriptsize PC / GPU};
-  \node[blkg,below=of sw1,minimum width=48mm] (q1) {quantize weights};
-  \node[blkg,below=of q1,minimum width=48mm] (syn1) {write \texttt{weights\_pkg},\\ re-synthesize};
-  \node[blk,below=of syn1,minimum width=48mm] (hw1) {FPGA: inference only\\[-1pt]\scriptsize \texttt{nn\_top}};
+  \node[font=\bfseries\small] at (3.9,0) {Conventional: train offline, load weights};
+  \node[blkg,minimum width=48mm] (sw1) at (3.9,-1.0) {software training (float)\\[-1pt]\scriptsize PC / GPU};
+  \node[blkg,minimum width=48mm] (q1) at (3.9,-2.95) {quantize weights};
+  \node[blkg,minimum width=48mm] (syn1) at (3.9,-4.9) {write \texttt{weights\_pkg},\\ re-synthesize};
+  \node[blk,minimum width=48mm] (hw1) at (3.9,-6.85) {FPGA: inference only\\[-1pt]\scriptsize \texttt{nn\_top}};
   \draw[arr] (sw1) -- (q1); \draw[arr] (q1) -- (syn1); \draw[arr] (syn1) -- (hw1);
-  \draw[darr] (hw1.west) -- ++(-5mm,0) |- node[lbl,pos=0.25,left,align=center] {new task:\\ repeat all} (sw1.west);
+  \draw[darr] (hw1.west) -- ++(-4mm,0) |- node[lbl,pos=0.25,left] {new task:\\ repeat all} (sw1.west);
   % on-chip flow
-  \node[font=\bfseries\small,right=30mm of h1] (h2) {This project: training on the chip};
-  \node[blkg,below=4mm of h2,minimum width=52mm] (init) {initial weights + sample ROM\\[-1pt]\scriptsize \texttt{datasets\_pkg}};
-  \node[blk,below=of init,minimum width=52mm] (fw) {forward pass};
-  \node[blk,below=of fw,minimum width=52mm] (bp) {output delta + backprop};
-  \node[blk,below=of bp,minimum width=52mm] (up) {SGD weight update};
-  \draw[arr] (init) -- node[lbl,right] {\texttt{go}} (fw); \draw[arr] (fw) -- (bp); \draw[arr] (bp) -- (up);
-  \draw[arr] (up.east) -- ++(5mm,0) |- node[lbl,pos=0.25,right,align=center] {next sample /\\ epoch} (fw.east);
-  \node[blk,below=6mm of up,minimum width=52mm,fill=green!12,draw=green!50!black] (inf) {converged: inference via \texttt{q\_*}};
-  \draw[arr] (up) -- (inf);
+  \node[font=\bfseries\small] at (10.95,0) {This project: training on the chip};
+  \node[blkg,minimum width=52mm] (init) at (10.95,-1.0) {initial weights + sample ROM\\[-1pt]\scriptsize \texttt{datasets\_pkg}};
+  \node[blk,minimum width=52mm] (fw) at (10.95,-2.95) {forward pass};
+  \node[blk,minimum width=52mm] (bp) at (10.95,-4.1) {output delta + backprop};
+  \node[blk,minimum width=52mm] (up) at (10.95,-5.25) {SGD weight update};
+  \node[blk,minimum width=52mm,fill=green!12,draw=green!50!black] (inf) at (10.95,-6.85) {converged: inference via \texttt{q\_*}};
+  \draw[arr] (init) -- node[lbl,right,pos=0.25] {\texttt{go}} (fw);
+  \draw[arr] (fw) -- (bp); \draw[arr] (bp) -- (up); \draw[arr] (up) -- (inf);
+  \draw[arr] (up.east) -- ++(4mm,0) |- node[lbl,pos=0.25,right,inner sep=2pt] (nxt) {next\\ sample /\\ epoch} (fw.east);
+  % boundary of the training loop
   \begin{scope}[on background layer]
-    \node[draw=accent,dashed,rounded corners,fit=(fw)(bp)(up),inner xsep=9mm,inner ysep=3mm,
-          label={[font=\scriptsize,text=accent]above right:{all inside the FPGA}}] {};
+    \node[draw=accent,dashed,rounded corners,fit=(fw)(bp)(up)(nxt),inner xsep=2mm,inner ysep=2.5mm] (fpga) {};
   \end{scope}
+  \node[font=\scriptsize,text=accent,anchor=south east,inner sep=2pt] at (fpga.north east) {all inside the FPGA};
 \end{tikzpicture}
 \end{latin}
 \caption{مقایسهٔ جریان کار در رویکرد متداول (چپ) و آموزش روی تراشه در این پروژه (راست). در رویکرد متداول آموزش بیرون از سخت‌افزار انجام می‌شود؛ در این پروژه کل حلقهٔ آموزش داخل \en{FPGA} است.}

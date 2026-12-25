@@ -31,10 +31,9 @@
   \node[blkg,right=34mm of auto] (nntop) {\texttt{nn\_top}\\[-1pt]\scriptsize inference only, fixed weights};
   \node[blkw,below=of nntop] (l2) {\texttt{layer} $\times 2$};
   \draw[arr] (nntop) -- (l2);
-  \draw[darr] (l2.south) |- (neu.east);
+  \draw[darr] (l2.south) |- node[lbl,pos=0.72,below] {same \texttt{layer}/\texttt{neuron} blocks} (neu.east);
   % packages
   \node[blkg,above=7mm of nntop,xshift=0mm,text width=44mm] (pk) {\textbf{packages}\\ \texttt{nn\_pkg} \;\; \texttt{datasets\_pkg} \;\; \texttt{weights\_pkg}};
-  \node[lbl,below=1mm of l2,xshift=12mm] {same \texttt{layer}/\texttt{neuron} blocks};
 \end{tikzpicture}
 \end{latin}
 \caption{سلسله‌مراتب ماژول‌های طرح. زنجیرهٔ سمت چپ شبکهٔ آموزش‌پذیر و بلوک خاکستری سمت راست شبکهٔ استنتاج با وزن ثابت است که از همان بلوک‌های \code{layer} و \code{neuron} استفاده می‌کند.}
@@ -167,30 +166,29 @@ end process;
 \begin{figure}[H]
 \centering
 \begin{latin}
-\begin{tikzpicture}[node distance=6mm and 9mm]
-  \node (xin) {\texttt{x\_in}};
-  \node[below=6mm of xin] (win) {\texttt{w\_in}};
-  \coordinate (xw) at ($(xin)!0.5!(win)$);
-  \node[blk,right=10mm of xw,circle,minimum size=9mm,inner sep=0pt] (mul) {$\times$};
-  \node[blk,right=of mul,minimum height=11mm] (acc) {\texttt{acc}\\[-1pt]\scriptsize 24-bit reg};
-  \node[circle,draw=accent,thick,minimum size=7mm,inner sep=0pt,right=8mm of acc] (add) {$+$};
-  \node[blk,right=of add,minimum height=11mm] (os) {\texttt{output\_stage}\\[-1pt]\scriptsize $+b$, round, saturate};
-  \node[blk,right=of os,minimum height=11mm] (act) {ReLU /\\ sigmoid LUT};
-  \node[blk,right=of act,minimum height=11mm] (yreg) {\texttt{y\_out}\\[-1pt]\scriptsize register};
-  \node[above=6mm of add] (bias) {\texttt{bias}};
+\begin{tikzpicture}
+  % datapath
+  \node[anchor=east] (xin) at (0.45,0.95) {\texttt{x\_in}};
+  \node[anchor=east] (win) at (0.45,-0.95) {\texttt{w\_in}};
+  \node[blk,circle,minimum size=8mm,inner sep=0pt] (mul) at (1.5,0) {$\times$};
+  \node[blkw,circle,minimum size=7mm,inner sep=0pt] (add) at (2.85,0) {$+$};
+  \node[blk,minimum height=11mm] (acc) at (4.5,0) {\texttt{acc}\\[-1pt]\scriptsize 24-bit reg};
+  \node[blk,minimum height=11mm] (os) at (8.0,0) {\texttt{output\_stage}\\[-1pt]\scriptsize $+b$, round, saturate};
+  \node[blk,minimum height=11mm] (act) at (11.3,0) {ReLU /\\ sigmoid LUT};
+  \node[blk,minimum height=11mm] (yreg) at (14.0,0) {\texttt{y\_out}\\[-1pt]\scriptsize register};
+  \node (bias) at (8.0,1.55) {\texttt{bias}};
   \draw[arr] (xin) -| (mul); \draw[arr] (win) -| (mul);
-  \draw[arr] (mul) -- (acc);
-  \draw[arr] (acc.east) -- (add.west);
-  \draw[arr] (acc.south) -- ++(0,-0.45) -| (mul.south);
-  \draw[arr] (bias) -- (os.north west);
-  \draw[arr] (add) -- (os); \draw[arr] (os) -- (act); \draw[arr] (act) -- (yreg);
-  \node[blkg,below=12mm of os] (fsm) {FSM: \texttt{IDLE} $\rightarrow$ \texttt{ACCUM} $\rightarrow$ \texttt{FINISH}};
-  \draw[darr] (fsm.west) -| node[lbl,pos=0.75,left] {\texttt{clear}, \texttt{en}} (acc.south east);
-  \draw[darr] (fsm.east) -| node[lbl,pos=0.75,right] {load, \texttt{done}} (yreg.south);
-  \node[lbl,above=0mm of mul,yshift=4mm] {\texttt{mac\_unit}};
-  \begin{scope}[on background layer]
-    \node[draw=gray!60,dashed,rounded corners,fit=(mul)(acc),inner sep=4mm] {};
-  \end{scope}
+  \draw[arr] (mul) -- (add); \draw[arr] (add) -- (acc);
+  \draw[arr] (acc.south) -- ++(0,-0.4) -| (add.south);
+  \draw[arr] (acc) -- (os); \draw[arr] (bias) -- (os);
+  \draw[arr] (os) -- (act); \draw[arr] (act) -- (yreg);
+  % mac_unit boundary
+  \draw[draw=gray!70,dashed,rounded corners] (0.8,-1.3) rectangle (5.75,1.3);
+  \node[lbl,anchor=south] at (3.275,1.32) {\texttt{mac\_unit}};
+  % control
+  \node[blkg] (fsm) at (8.0,-2.3) {FSM: \texttt{IDLE} $\rightarrow$ \texttt{ACCUM} $\rightarrow$ \texttt{FINISH}};
+  \draw[darr] (fsm.west) -| node[lbl,pos=0.75,left] {\texttt{clear}, \texttt{en}} (3.275,-1.3);
+  \draw[darr] (fsm.east) -| node[lbl,pos=0.75,left] {load, \texttt{done}} (yreg.south);
 \end{tikzpicture}
 \end{latin}
 \caption{مسیر داده و کنترل ماژول \code{neuron}. جمع با بایاس، گرد کردن، اشباع و تابع فعال‌سازی ترکیبی‌اند و نتیجه در حالت \code{FINISH} در ثبات خروجی نوشته می‌شود.}
@@ -264,29 +262,35 @@ end process;
 \begin{figure}[H]
 \centering
 \begin{latin}
-\begin{tikzpicture}[node distance=7mm and 9mm]
-  \node[blk,minimum width=26mm] (wm) {\texttt{wm} / \texttt{bm}\\[-1pt]\scriptsize Q4.12 master regs};
-  \node[blk,right=14mm of wm,minimum width=46mm] (fwd) {forward datapath\\[-1pt]\scriptsize \texttt{layer 0} $\rightarrow$ \texttt{layer 1} $\rightarrow\cdots$};
-  \node[blk,right=of fwd] (acts) {\texttt{acts}\\[-1pt]\scriptsize all levels};
+\begin{tikzpicture}
+  % top row: weights -> forward pass -> activations
+  \node[blk,minimum width=30mm] (wm) at (1.6,0) {\texttt{wm} / \texttt{bm}\\[-1pt]\scriptsize Q4.12 master regs};
+  \node[blk,minimum width=46mm] (fwd) at (7.6,0) {forward datapath\\[-1pt]\scriptsize \texttt{layer 0} $\rightarrow$ \texttt{layer 1} $\rightarrow\cdots$};
+  \node[blk,minimum width=34mm] (acts) at (13.0,0) {\texttt{acts}\\[-1pt]\scriptsize all levels};
   \draw[arr] (wm) -- node[lbl,above] {\texttt{to\_data}} node[lbl,below] {Q4.4} (fwd);
   \draw[arr] (fwd) -- (acts);
-  \node[blk,below=16mm of fwd,minimum width=34mm,minimum height=12mm] (mux) {operand mux\\[-1pt]\scriptsize selected by \texttt{state}};
-  \node[blk,below=of mux,circle,minimum size=12mm,inner sep=0pt] (mul) {$\times$\\[-2pt]\tiny 16$\times$16};
-  \node[blk,right=of mul] (bacc) {\texttt{bacc}\\[-1pt]\scriptsize 40-bit back-sum};
-  \node[blk,left=of mul] (d) {\texttt{d}\\[-1pt]\scriptsize deltas, Q8.8};
-  \node[blkw,below=6mm of acts,xshift=6mm] (der) {\texttt{activation\_deriv}\\[-1pt]\scriptsize $f'(y_k)$, $f'(a_j)$};
-  \draw[arr] (acts.south) |- ([yshift=2mm]mux.east);
-  \draw[arr] (acts.east) -| (der.north);
-  \draw[arr] (der.south) |- ([yshift=-2mm]mux.east);
-  \draw[arr] (wm.south) |- ([yshift=2mm]mux.west);
-  \draw[arr] (d.north) |- ([yshift=-2mm]mux.west);
-  \draw[arr] (mux) -- node[lbl,right] {\texttt{mul\_a}, \texttt{mul\_b}} (mul);
-  \draw[arr] (mul) -- node[lbl,above] {\texttt{prod}} (bacc);
-  \draw[arr] (bacc.north) |- node[lbl,pos=0.25,right] {BP\_MUL} ([yshift=-4.5mm]mux.east);
-  \draw[arr] (mul) -- node[lbl,above] {OUT\_DELTA,} node[lbl,below] {BP\_MUL} (d);
-  \draw[arr] (mul.south) -- ++(0,-0.55) -| node[lbl,pos=0.25,below] {UPD: \texttt{sgd\_step}} ([xshift=-6mm]wm.south);
-  \node[blkg,left=12mm of mux,yshift=-1mm] (fsm) {control FSM\\[-1pt]\scriptsize \texttt{l\_cnt}, \texttt{k\_cnt},\\[-2pt]\scriptsize \texttt{j\_cnt}, \texttt{w\_addr}};
+  % operand selection
+  \node[blkg] (fsm) at (7.6,-1.5) {control FSM\\[-1pt]\scriptsize \texttt{l\_cnt}, \texttt{k\_cnt}, \texttt{j\_cnt}, \texttt{w\_addr}};
+  \node[blk,minimum width=38mm,minimum height=11mm] (mux) at (7.6,-3.1) {operand mux\\[-1pt]\scriptsize selected by \texttt{state}};
+  \node[blkw] (der) at (13.4,-1.5) {\texttt{activation\_deriv}\\[-1pt]\scriptsize $f'(y_k)$, $f'(a_j)$};
   \draw[darr] (fsm) -- (mux);
+  % shared multiplier and its destinations
+  \node[blk,circle,minimum size=12mm,inner sep=0pt] (mul) at (7.6,-4.95) {$\times$\\[-2pt]\tiny 16$\times$16};
+  \node[blk] (d) at (3.6,-4.95) {\texttt{d}\\[-1pt]\scriptsize deltas, Q8.8};
+  \node[blk] (bacc) at (12.0,-4.95) {\texttt{bacc}\\[-1pt]\scriptsize 40-bit back-sum};
+  \draw[arr] (mux) -- node[lbl,right] {\texttt{mul\_a}, \texttt{mul\_b}} (mul);
+  \draw[arr] (mul) -- node[lbl,above] {OUT\_DELTA,} node[lbl,below] {BP\_MUL} (d);
+  \draw[arr] (mul) -- node[lbl,above] {\texttt{prod}} node[lbl,below] {BP\_ACC} (bacc);
+  % operands from the left: weights (upper), deltas (lower)
+  \draw[arr] ([xshift=8mm]wm.south) |- ([yshift=3mm]mux.west);
+  \draw[arr] (d.north) |- ([yshift=-3mm]mux.west);
+  % operands from the right: activations, derivatives, back-sum
+  \draw[arr] (11.5,0 |- acts.south) |- ([yshift=3mm]mux.east);
+  \draw[arr] (der.north |- acts.south) -- (der.north);
+  \draw[arr] (der.south) |- (mux.east);
+  \draw[arr] (bacc.north) |- node[lbl,pos=0.25,right] {BP\_MUL} ([yshift=-3mm]mux.east);
+  % weight update
+  \draw[arr] (mul.south) -- ++(0,-0.4) -| node[lbl,pos=0.25,below] {UPD: \texttt{sgd\_step}} ([xshift=-8mm]wm.south);
 \end{tikzpicture}
 \end{latin}
 \caption{ساختار داخلی \code{nn_trainer}. همهٔ عملیات انتشار رو به عقب و به‌روزرسانی از یک ضرب‌کنندهٔ مشترک عبور می‌کنند و ماشین حالت در هر کلاک عملوندهای آن را انتخاب می‌کند.}
@@ -302,24 +306,25 @@ end process;
 \begin{tikzpicture}[st/.style={draw=accent,thick,fill=accentlight,rounded corners=6pt,minimum width=20mm,minimum height=8mm,font=\small\ttfamily},
                     tl/.style={font=\scriptsize,align=center},>={Stealth[length=2.4mm]}]
   \node[st] (idle) at (0,0) {IDLE};
-  \node[st] (fwd) at (3.6,0) {FWD};
-  \node[st] (od) at (7.6,0) {OUT\_DELTA};
-  \node[st] (acc) at (7.6,-2.6) {BP\_ACC};
-  \node[st] (mul) at (3.6,-2.6) {BP\_MUL};
-  \node[st] (upd) at (3.6,-5.0) {UPD};
-  \node[st] (fin) at (0,-2.6) {FINISH};
+  \node[st] (fwd) at (4.2,0) {FWD};
+  \node[st] (od) at (9.0,0) {OUT\_DELTA};
+  \node[st] (acc) at (9.0,-2.7) {BP\_ACC};
+  \node[st] (mul) at (4.2,-2.7) {BP\_MUL};
+  \node[st] (upd) at (4.2,-5.2) {UPD};
+  \node[st] (fin) at (0,-2.7) {FINISH};
   \draw[->,thick] (idle) -- node[tl,above] {start=1} node[tl,below] {latch x, t} (fwd);
   \draw[->,thick] (fwd) -- node[tl,above] {last layer done} node[tl,below] {train=1} (od);
-  \draw[->,thick] (fwd) -- node[tl,left,pos=0.35] {train=0} (fin);
+  \draw[->,thick] (fwd) -- node[tl,above left,pos=0.45] {train=0} (fin);
   \draw[->,thick] (od) -- node[tl,right] {all outputs,\\ hidden layers} (acc);
-  \draw[->,thick] (od.south east) .. controls (10.2,-4.5) and (7,-5.2) .. node[tl,right,pos=0.3] {single-layer\\ net} (upd.east);
-  \draw[->,thick] (acc) -- node[tl,above] {sum over $k$} node[tl,below] {complete} (mul);
-  \draw[->,thick] (mul.north east) to[bend left=25] node[tl,above] {next $j$ / layer} (acc.north west);
+  % single-layer network: around the right side, clear of BP_ACC
+  \draw[->,thick,rounded corners=4pt] (od.east) -- ++(1.4,0) |- node[tl,pos=0.75,below] {all outputs, single-layer net} (upd.east);
+  \draw[->,thick] (acc) -- node[tl,below] {sum over $k$\\ complete} (mul);
+  \draw[->,thick] (mul.north east) to[bend left=22] node[tl,above] {next $j$ / layer} (acc.north west);
   \draw[->,thick] (mul) -- node[tl,right] {all deltas known} (upd);
   \draw[->,thick] (upd.west) -| node[tl,below,pos=0.25] {layer 0 bias done} (fin.south);
   \draw[->,thick] (fin) -- node[tl,left] {done=1} (idle);
   \draw[->,thick] (od) edge[loop above] node[tl] {next $k$} (od);
-  \draw[->,thick] (acc) edge[loop right] node[tl] {next $k$} (acc);
+  \draw[->,thick] (acc) edge[loop below] node[tl] {next $k$} (acc);
   \draw[->,thick] (upd) edge[loop below] node[tl] {next weight / bias} (upd);
   \draw[->,thick] (fwd) edge[loop above] node[tl] {wait} (fwd);
 \end{tikzpicture}
@@ -422,19 +427,19 @@ when UPD =>
 \begin{latin}
 \begin{tikzpicture}[st/.style={draw=accent,thick,fill=accentlight,rounded corners=6pt,minimum width=20mm,minimum height=8mm,font=\small\ttfamily},
                     tl/.style={font=\scriptsize,align=center},>={Stealth[length=2.4mm]}]
+  \node[st] (q) at (-3.8,0) {S\_QUERY};
   \node[st] (idle) at (0,0) {S\_IDLE};
-  \node[st] (iss) at (4.6,0) {S\_ISSUE};
-  \node[st] (wait) at (9.2,0) {S\_WAIT};
-  \node[st] (chk) at (4.6,-2.6) {S\_CHECK};
-  \node[st] (q) at (0,-2.6) {S\_QUERY};
+  \node[st] (iss) at (5.0,0) {S\_ISSUE};
+  \node[st] (wait) at (9.8,0) {S\_WAIT};
+  \node[st] (chk) at (5.0,-2.4) {S\_CHECK};
+  \draw[->,thick] ([yshift=1.5mm]idle.west) -- node[tl,above] {q\_start=1} ([yshift=1.5mm]q.east);
+  \draw[->,thick] ([yshift=-1.5mm]q.east) -- node[tl,below] {done} ([yshift=-1.5mm]idle.west);
   \draw[->,thick] (idle) -- node[tl,above] {go=1} node[tl,below] {epoch:=0} (iss);
   \draw[->,thick] (iss) -- node[tl,above] {tr\_start=1} (wait);
   \draw[->,thick] (wait.north) to[bend right=28] node[tl,above] {done, next sample\\ (or train $\rightarrow$ eval pass)} (iss.north);
-  \draw[->,thick] (wait.south) |- node[tl,pos=0.75,below] {done, last sample of eval pass} (chk.east);
+  \draw[->,thick] (wait.south) |- node[tl,pos=0.75,below] {done, last sample\\ of eval pass} (chk.east);
   \draw[->,thick] (chk) -- node[tl,right] {next epoch} (iss);
-  \draw[->,thick] (chk.north west) -- node[tl,sloped,above] {converged or MAX\_EPOCHS} node[tl,sloped,below] {finished=1} (idle.south east);
-  \draw[->,thick] (idle.south) -- node[tl,left] {q\_start=1} (q.north);
-  \draw[->,thick] (q.west) to[bend left=45] node[tl,left] {done} (idle.west);
+  \draw[->,thick] (chk.west) -| node[tl,pos=0.25,above] {converged or MAX\_EPOCHS} node[tl,pos=0.25,below] {finished=1} (idle.south);
 \end{tikzpicture}
 \end{latin}
 \caption{نمودار حالت ترتیب‌دهندهٔ \code{nn_autotrain}. هر دوره شامل یک گذر آموزش و یک گذر ارزیابی روی همهٔ نمونه‌هاست.}

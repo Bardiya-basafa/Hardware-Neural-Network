@@ -1,10 +1,10 @@
 # Fdb version 4
-["xdvipdfmx"] 1796910645.50657 "main.xdv" "main.pdf" "main" 1796910647.21033 0
-  "main.xdv" 1796910645.27719 1291712 c861f619d82ec46f2bdcf683e99021f7 "xelatex"
+["xdvipdfmx"] 1798193218.38752 "main.xdv" "main.pdf" "main" 1798193219.97235 0
+  "main.xdv" 1798193218.17218 1291372 5a9ff370c0508143e8a28495b27196db "xelatex"
   (generated)
   "main.pdf"
   (rewritten before read)
-["xelatex"] 1796910638.45974 "/home/bardiya/CAD/MiniProj1/report/main.tex" "main.xdv" "main" 1796910647.20442 0
+["xelatex"] 1798193212.02509 "/home/bardiya/CAD/MiniProj1/report/main.tex" "main.xdv" "main" 1798193219.96703 0
   "/etc/texmf/web2c/texmf.cnf" 1792134556.05881 475 c0e671620eb5563b2130f56340a5fde8 ""
   "/home/bardiya/CAD/MiniProj1/report/main.tex" 1796910638.15101 8628 c605d3f3cbc1adc04d52c24e8b36e32c ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
@@ -282,20 +282,20 @@
   "figures/wave_nn_top.png" 1796910314.39192 34887 7208cc09522383090f8e7718c4a4f939 ""
   "figures/wave_train_run.png" 1796910314.39256 56314 675fbbe34df79ba0c976450ac5e5e25a ""
   "figures/wave_train_step.png" 1796910314.39335 63327 a1e72fc256959fece700acb9574a5e5e ""
-  "main.aux" 1796910645.27066 42238 6bf14bf71a211053b4115bdb39118772 "xelatex"
-  "main.lof" 1796910645.27719 7186 1205828fa15c050b652ec29e63c5ca8e "xelatex"
-  "main.lol" 1796910645.27719 841 05f8a302250d029334bf8e366a5c29a0 "xelatex"
-  "main.lot" 1796910645.27719 3284 fd2ae8602281d709cb8d3de35d6e5a40 "xelatex"
-  "main.out" 1796910645.27565 13443 31d923eb0fef8ce9ca5de189016a9ee1 "xelatex"
+  "main.aux" 1798193218.16602 42238 6bf14bf71a211053b4115bdb39118772 "xelatex"
+  "main.lof" 1798193218.17218 7186 1205828fa15c050b652ec29e63c5ca8e "xelatex"
+  "main.lol" 1798193218.17218 841 05f8a302250d029334bf8e366a5c29a0 "xelatex"
+  "main.lot" 1798193218.17218 3284 fd2ae8602281d709cb8d3de35d6e5a40 "xelatex"
+  "main.out" 1798193218.17102 13443 31d923eb0fef8ce9ca5de189016a9ee1 "xelatex"
   "main.tex" 1796910638.15101 8628 c605d3f3cbc1adc04d52c24e8b36e32c ""
-  "main.toc" 1796910645.27719 7259 c262980988996223a86212ba14c5dfdc "xelatex"
+  "main.toc" 1798193218.17218 7259 c262980988996223a86212ba14c5dfdc "xelatex"
   "sections/00-abstract.tex" 1796910314.41382 3312 219d6a5448d765fdc83823add2f7277b ""
   "sections/01-introduction.tex" 1796910314.41392 6730 5fffaf35f3e64cff0506fa3b1d246a07 ""
-  "sections/02-method.tex" 1796910314.41435 23384 4ea0c9cbd7b9918ab14a31983bb70f63 ""
-  "sections/03-vhdl.tex" 1796910314.41483 38583 f94784352a9736cabe6dd9baa971171c ""
-  "sections/04-testbench.tex" 1796910314.41506 18277 88b5fdc47b28261fe73318b4d467ffac ""
-  "sections/05-simulation.tex" 1796910314.41549 33741 01e90dd3088e96a17ab55c28a9229c3c ""
-  "sections/06-innovation.tex" 1796910314.41569 12623 0ecbc0d8f779a342eff891def3b26abc ""
+  "sections/02-method.tex" 1798193039.91709 23478 2cd9980ded3ee404dd3d10ace26db026 ""
+  "sections/03-vhdl.tex" 1798193124.88465 38819 3df9b3053ac19465052806b3a448468a ""
+  "sections/04-testbench.tex" 1798193039.9165 18203 4355eba03a0e9aa2915e086c1cff24f2 ""
+  "sections/05-simulation.tex" 1798193039.91757 34030 4c9178c82aed30978ce2d288552a8039 ""
+  "sections/06-innovation.tex" 1798193124.88496 12701 7640d599763e09b8508738674d86d572 ""
   "sections/07-conclusion.tex" 1796910314.41579 4208 aa42dc5985e7deda8ddadf03149d7baf ""
   "sections/08-references.tex" 1796910314.4159 4128 0f7815798146a1cf632cd6cc42ecf30e ""
   "sections/09-principles.tex" 1796910314.41603 5963 26df8af7d63d7212df379f67c99e5347 ""

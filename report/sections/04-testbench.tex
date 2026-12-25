@@ -17,11 +17,11 @@
 \begin{figure}[H]
 \centering
 \begin{latin}
-\begin{tikzpicture}[node distance=8mm and 12mm]
-  \node[blkg,minimum width=30mm,minimum height=12mm] (stim) {stimulus\\[-1pt]\scriptsize \texttt{datasets\_pkg} samples,\\[-2pt]\scriptsize random vectors};
-  \node[blk,above right=0mm and 14mm of stim,minimum width=36mm,minimum height=11mm] (dut) {DUT (RTL)\\[-1pt]\scriptsize \texttt{nn\_trainer} / \texttt{nn\_autotrain}};
-  \node[blkw,below right=0mm and 14mm of stim,minimum width=36mm,minimum height=11mm] (ref) {reference model\\[-1pt]\scriptsize \texttt{tb\_ref\_pkg} (integer arithmetic)};
-  \node[blk,right=34mm of stim,yshift=0mm,minimum width=22mm,minimum height=12mm] (cmp) {compare\\[-1pt]\scriptsize every weight,\\[-2pt]\scriptsize every step};
+\begin{tikzpicture}
+  \node[blkg,minimum width=30mm,minimum height=12mm] (stim) at (1.6,0) {stimulus\\[-1pt]\scriptsize \texttt{datasets\_pkg} samples,\\[-2pt]\scriptsize random vectors};
+  \node[blk,minimum width=48mm,minimum height=11mm] (dut) at (6.6,1.4) {DUT (RTL)\\[-1pt]\scriptsize \texttt{nn\_trainer} / \texttt{nn\_autotrain}};
+  \node[blkw,minimum width=48mm,minimum height=11mm] (ref) at (6.6,-1.4) {reference model\\[-1pt]\scriptsize \texttt{tb\_ref\_pkg} (integer arithmetic)};
+  \node[blk,minimum width=24mm,minimum height=12mm] (cmp) at (12.0,0) {compare\\[-1pt]\scriptsize every weight,\\[-2pt]\scriptsize every step};
   \node[right=8mm of cmp,align=center,font=\small] (res) {\textbf{PASS} /\\ \textbf{FAIL}};
   \draw[arr] (stim.north) |- (dut.west);
   \draw[arr] (stim.south) |- (ref.west);
@@ -115,7 +115,7 @@
   \addplot[scatter,only marks,scatter src=explicit symbolic] table[x=x,y=y,meta=cls,col sep=comma]{data/ds_CIRCLE.csv};
   \draw[red!70!black,thick,dashed] (axis cs:0,0) circle[radius=1.41421];
 \end{axis}
-\begin{axis}[at={(circ.east)},anchor=west,xshift=14mm,width=0.47\linewidth,height=0.47\linewidth,
+\begin{axis}[at={(circ.east)},anchor=west,xshift=21mm,width=0.47\linewidth,height=0.47\linewidth,
     xmin=-1.1,xmax=1.1,ymin=-1.1,ymax=1.1,axis equal image,
     xlabel={$x_0$},ylabel={$x_1$},title={\texttt{BLOBS3}},
     scatter/classes={0={mark=square*,fill=accent,draw=accent,mark size=2.2pt},
