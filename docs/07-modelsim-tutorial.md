@@ -502,4 +502,4 @@ do sim/modelsim.do
 4. At **785 ns**. It takes 17 clocks (4 + 1 for layer 1, 8 + 4 for layer 0), so it ends at 955 ns.
 5. 4 unit tests + 2 × 2 = **8**.
 
-**You have finished the course!** You started with one multiplication, and now you can explain, test, change and run a chip that teaches itself. Try this next: add the MAJ3 dataset from [chapter 4](04-training-and-datasets.md), and watch it learn in the Wave window.
+**You have finished the course!** You started with one multiplication, and now you can explain, test, change and run a chip that teaches itself. Try this next: add the MAJ3 dataset from [chapter 4](04-training-and-datasets.md), and watch it learn in the Wave window. 
